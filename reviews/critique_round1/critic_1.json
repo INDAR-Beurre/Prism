@@ -1,0 +1,57 @@
+{
+  "lens": "design-materialglass",
+  "design": 7.6,
+  "usability": 6.1,
+  "works": 6.4,
+  "slop_level": 2.3,
+  "summary": "Prism's MaterialGlass discipline is genuinely good on static structure: liquid glass is reserved for floating chrome (Accounts pill, gear, lens bar, composer, Done button) and scrolling content sits on opaque Material You tonal surfaces in a single primary color family, with tidy 64dp mastheads, aligned progress slots and dividers, expressive typography, and clean light/dark rendering. However, real-world product confidence is undercut by a broken default Claude model ID ('claude-sonnet-5-5') disguised by a friendly label, and the 'live' completion screenshots show identical token counts (149/158/142) across separate runs, indicating demo streams rather than real provider completions (only Anthropic's 401 is proven live). Ergonomically, the phone triptych squeezes prose into ~92dp-wide 12sp columns with 3-5 words per line and flattened tables, locks all three lanes to one shared vertical scroll offset, hard-clips the bottom line without a scrollbar or fade, and skimps on touch targets (34dp masthead buttons, ~16dp effective model-chip hit area) and pressed feedback (indication=null with no glass morph on non-glass controls). Sheets also collide with the gesture navigation area in their initial rendered state. Visually it is refreshingly low-slop, but touch ergonomics and real-API readiness lag behind the surface polish.",
+  "strengths": [
+    "Faithful MaterialGlass layering: glass strictly on floating controls and opaque surfaceContainerLow tonal cards on scrolling content, with one primary color family and cohesive Material You theming in both light and dark.",
+    "Strong alignment craft in the comparison lanes: fixed 64dp mastheads plus a reserved 10dp progress slot keep dividers aligned across done, streaming, and failed states (compare_streaming_light.png, live_error_isolation_401.png).",
+    "Verified lane isolation and resilient streaming plumbing: real Anthropic HTTP 401 fails only Claude's lane while the other two keep streaming, and 11/11 unit tests pass (failures=0, errors=0) covering PKCE RFC vector, SSE edge cases, role alternation, per-provider context isolation, loopback callback server, and all three SSE parsers."
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/core/model/Models.kt:39,47 + ProductionShell.kt:1242,1244",
+      "problem": "Claude's default model ID is the non-Anthropic string 'claude-sonnet-5-5' (and Haiku 'claude-haiku-5-5'), which ProviderClients.kt:166 passes verbatim as JSON 'model' to Anthropic while friendlyModelName() relabels it 'Sonnet 5.5' / 'Haiku 5.5' in the UI. Once a user authenticates, default Claude requests will fail with model-not-found (the 401 auth error currently masks it), and the friendly label hides the real model ID being sent.",
+      "fix": "Replace suggestedModels and defaultModelFor for Claude with real API model IDs (e.g. 'claude-sonnet-4-5', 'claude-haiku-4-5'), stop overriding invalid IDs with plausible marketing labels, and verify one authenticated real Anthropic stream end-to-end."
+    },
+    {
+      "severity": "high",
+      "where": "ProductionShell.kt:449-475, 530-560 (TriptychScrollState / TriptychPane) + screenshots compare_done_light.png, live_app_done.png",
+      "problem": "All three triptych columns share a single pixel scroll offset (`translationY = -scroll.offset...`), so swiping inside one lane scrolls the other two unrelated answers and shorter lanes abruptly pin to their bottom while longer lanes continue moving. Bottom content also hard-clips mid-glyph ('Binary safety on', 'to tooling') with no scrollbar or fade scrim, and narrow ~92dp text columns wrap to 3-5 words per line while Gemini's comparison table is flattened into tall stacked rows that destroy side-by-side comparison.",
+      "fix": "Give each triptych lane its own independent verticalScroll state with a visible scrollbar or bottom edge fade gradient and streaming auto-follow; keep triptych as a scannable overview (slightly larger 12.5-13sp type, compact side-by-side or abbreviated table summary) and make 'tap lane to focus full-width' an explicit, obvious affordance."
+    },
+    {
+      "severity": "high",
+      "where": "ProductionShell.kt:1218-1227, 629-643, 906-918 + live_error_isolation_401.png",
+      "problem": "Touch targets and press feedback fail Material minimums and the MaterialGlass 'no ripple, show press on the piece' contract. FriendlyModelChips applies .clickable() BEFORE .padding(horizontal=11, vertical=7), so the effective tap area is only the ~16dp text row inside a ~30dp chip. MastheadIconButton is 34dp, composer send is 44dp, and settings seed swatches (AppSettingsSheet.kt:101) are 36dp unlabeled color circles. Nearly all non-glass buttons (copy, stop, send, chips, masthead) set indication=null with no replacement scale/morph, giving zero pressed feedback, and error lanes render only raw 'HTTP 401...' text plus a tiny TextButton Retry with 2dp vertical padding and no route to fix credentials.",
+      "fix": "Put clickable outside padding and enforce minimum 48dp touch targets (with minimumInteractiveComponentSize or sizeIn(minWidth=48.dp, minHeight=48.dp)), add contentDescriptions and selected semantics to color swatches, wire shared glass press squish (or ripple) to every pressable control, and make auth errors actionable with a 'Check connection' button that opens Connections for that provider."
+    },
+    {
+      "severity": "medium",
+      "where": "reviews/critique_round1/screenshots/live_app_done.png vs live_now_verified.png (PrismViewModel.kt:295, DemoStreamClient)",
+      "problem": "The two screenshots cited as real PrismViewModel runs show byte-identical answer bodies and identical token counts (149 / 158 / 142 tok) and only differ by ~0.1-0.4s elapsed time — they are deterministic DemoStreamClient samples for unconnected providers, not real model responses. Only an Anthropic HTTP 401 network response is evidenced; there is no proof of a successful authenticated SSE completion from OpenAI, Anthropic, or Gemini.",
+      "fix": "Clearly label offline sample runs as demo in the evidence pack, and capture at least one real authenticated end-to-end completion per provider (or document which OAuth scopes / subscription tiers were verified against live endpoints)."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/sheets/OAuthSheet.kt:49-57, 120-125 + screenshots oauth_sheet_google.png, settings_sheet.png",
+      "problem": "Bottom sheets render into the system gesture navigation zone in their initial state. In oauth_sheet_google.png 'Cancel' sits flush at the bottom-left overlapping the gesture pill line because OAuthSheet's Column is not verticalScrollable and lacks navigationBarsPadding (only bottom=32.dp). In settings_sheet.png the partially-expanded sheet cuts the Demo mode row's description mid-sentence against the nav bar.",
+      "fix": "Add .verticalScroll(rememberScrollState()) and .navigationBarsPadding() (or increase bottom padding to 48.dp) inside OAuthSheet, and open AppSettingsSheet with ModalBottomSheetDefaults/rememberModalBottomSheetState(skipPartiallyExpanded = true) so settings and the demo toggle are immediately fully visible."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/theme/PrismTheme.kt:69 + ProductionShell.kt:295-330 (LensSegmentedBar), 1050-1070 (ConnectProduction backdrop) + compare_done_dark.png",
+      "problem": "Theme and glass signature polish gaps: DynamicMaterialExpressiveTheme sets animate=false, violating materialglass-rules.md ('Animate every color role... instead of snapping'); LensSegmentedBar's moving selection indicator is a flat opaque primary Box over a static glass track rather than a glass lens with travel merge, so the signature liquid motion is absent on the primary switcher; and in dark mode the dark olive-black lane surfaces have very low tonal contrast against the dark dotted/wash backdrop so card boundaries nearly disappear.",
+      "fix": "Set animate = true in PrismTheme, render the lens selection capsule with glass (or a GlassGroup merge) instead of an opaque Box, and lift dark-mode lane container color a tonal step (surfaceContainer vs surface backdrop) with slightly stronger outlineVariant dividers."
+    },
+    {
+      "severity": "low",
+      "where": "ProductionShell.kt:866-874 (ComposerPill singleLine=true), 668-720 (FocusedLens header), 579-602 (PaneMasthead) + compare_done_light.png",
+      "problem": "Smaller ergonomics and identity issues: composer is singleLine=true so multi-line prompts or pasted context scroll invisibly on one line; FocusedLens packs up to four 48dp IconButtons plus a 20dp mark into a 68dp header, squeezing the model/status line to ~100dp; and in triptych all ProviderMarks are forced to monochrome onSurface at 15dp, making ChatGPT's dotted circle and Claude's asterisk nearly indistinguishable tiny starbursts.",
+      "fix": "Allow minLines=1, maxLines=4 on the composer TextField, consolidate FocusedLens secondary actions (move Regenerate to a single overflow or bottom action row), and give triptych marks slightly differentiated tinted or sized marks so providers are separable at a glance."
+    }
+  ]
+}

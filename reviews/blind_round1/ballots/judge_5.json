@@ -1,0 +1,21 @@
+{
+  "pick": "D",
+  "why": "D is the only variation that treats comparing three answers as a simultaneous side-by-side task rather than a single-answer feed with tabs or tiny previews. All three full responses and their live streaming cursors, elapsed timers, wave progress bars, and per-model stop controls are visible at once, while the All/model filter row still offers focused single-answer reading. It also keeps the filter row and glass composer cleanly below the scrolling content instead of covering text with stacked floating controls like B, C, and E. The closest runner-up, F, shows all three lead recommendations together, but its contradictory chevron and 'Read full answer' controls, ambiguous 'Resend' send button, five-piece bottom bar, and horizontally clipped model chips make it far rougher in daily use.",
+  "scores": [
+    {"label": "A", "design": 7, "usability": 5, "slop_freedom": 7, "overall": 6},
+    {"label": "B", "design": 5, "usability": 4, "slop_freedom": 5, "overall": 5},
+    {"label": "C", "design": 6, "usability": 6, "slop_freedom": 4, "overall": 5},
+    {"label": "D", "design": 7, "usability": 8, "slop_freedom": 8, "overall": 8},
+    {"label": "E", "design": 7, "usability": 7, "slop_freedom": 7, "overall": 7},
+    {"label": "F", "design": 6, "usability": 6, "slop_freedom": 6, "overall": 6}
+  ],
+  "strengths": [
+    "True simultaneous three-column comparison of full answers with compact collapsible question header, plus All/ChatGPT/Claude/Gemini filter pills for focused single-model reading",
+    "Clearest live streaming state of all six: per-column elapsed timers, wavy progress tracks, blinking text cursors, per-model stop squares, and a global stop action in the composer",
+    "Thumb-reachable filter row and mint glass composer sit cleanly below the content without obscuring answer lines, unlike the overlapping floating stacks in B, C, E, and A's tiny previews"
+  ],
+  "flaws": [
+    "Narrow column measure causes awkward mid-word and mid-token breaks ('one-connection-p / er-transfer', 'std::thread') and Claude's multi-line bold opening gets heavy; tune typography/hyphenation and make focus-mode switching more prominent",
+    "On Connect, the floating bottom 'Sign in with Google' pill sits outside the Gemini card and overlaps the billing footnote; move the Google CTA inside Gemini's card, nest the sliders button cleanly in the top bar instead of a detached overlapping circle, and unify the mismatched filter-pill corner radii"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "pick": "C",
+  "why": "C is the only variation that puts all three full answers side by side at once with an All / ChatGPT / Claude / Gemini focus filter, so comparing them is immediate instead of tapping 'Read full answer' on every card (B), swiping a one-at-a-time pager (runner-up D and F), or reading three-line snippets of two models (A and E). Its streaming state is also the most informative and actionable: each column shows live elapsed time, a progress squiggle, and its own stop control, with a high-contrast dark-green global stop button in the composer, whereas D reduces stop to a faint outline square and E relies on a tiny outline square in the top bar. C beats D on layout discipline because D floats a translucent composer over code blocks and stacks two colliding copy buttons at the bottom right, while C reserves dedicated bottom rows for filters and input without covering answer text (the black boxes over emails/model strings appear across all candidates and read as screenshot redactions, not app UI). Finally, C's Connect model chips wrap cleanly into two rows so every model name stays readable, unlike B's horizontally clipped chips and A/D's truncated dropdowns.",
+  "scores": [
+    {"label": "A", "design": 6, "usability": 6, "slop_freedom": 6, "overall": 6},
+    {"label": "B", "design": 5, "usability": 5, "slop_freedom": 5, "overall": 5},
+    {"label": "C", "design": 7, "usability": 8, "slop_freedom": 7, "overall": 8},
+    {"label": "D", "design": 6, "usability": 7, "slop_freedom": 6, "overall": 7},
+    {"label": "E", "design": 5, "usability": 6, "slop_freedom": 5, "overall": 6},
+    {"label": "F", "design": 4, "usability": 4, "slop_freedom": 5, "overall": 4}
+  ],
+  "strengths": [
+    "True three-way parallel comparison of full answers with an All / ChatGPT / Claude / Gemini focus filter for single-model reading.",
+    "Best streaming UX: per-column elapsed timers, progress squiggles, individual stop buttons, and a clear dark-green global stop button replacing send.",
+    "Dedicated bottom bar for model filters and composer that never overlaps body text, paired with crisp answer typography and readable green-tinted inline code.",
+    "Connect screen model chips wrap into two rows with clear checkmarks and Connected/Account sign-in status instead of truncating or clipping horizontally."
+  ],
+  "flaws": [
+    "Three narrow columns at the current large body font cause cramped ~18-character lines, ugly mid-word breaks ('one-connection-p / er-transfer'), and a clipped Gemini comparison table; tighten column type scale/leading and enforce word-boundary and code wrapping.",
+    "Model filter shapes are inconsistent: 'All' is a full stadium pill while ChatGPT/Claude/Gemini are squarer rounded-rect tabs, breaking Material 3 Expressive shape cohesion.",
+    "On Connect, the floating 'Sign in with Google' bar sits outside and far below the Gemini card and covers the explanatory footnote; place the button inside the Gemini card and remove the duplicate 'Not connected' body prefix.",
+    "The header question card and detached mint tune circle feel unaligned, and individual answers lack an obvious per-model copy action; toning down or removing the dotted background would also make frosted surfaces cleaner."
+  ]
+}

@@ -1,0 +1,355 @@
+{
+  "winner_variant": "v1",
+  "votes": {
+    "v1": 6,
+    "v2": 0,
+    "v3": 0,
+    "v4": 0,
+    "v5": 0,
+    "v6": 0
+  },
+  "avg_overall_scores": {
+    "v1": 7.71,
+    "v2": 4.71,
+    "v3": 6.46,
+    "v4": 6.12,
+    "v5": 5.96,
+    "v6": 4.92
+  },
+  "ranking": [
+    "v1",
+    "v3",
+    "v4",
+    "v5",
+    "v6",
+    "v2"
+  ],
+  "ballots": [
+    {
+      "judge": "judge_1",
+      "perceived_pick": "B",
+      "true_variant": "v1",
+      "why": "B is the only variation that lets a user actually compare all three answers at once in the default view, pairing a clean three-pane split with per-column timing/token metadata and one-tap All / ChatGPT / Claude / Gemini filter pills that expand any model to full width for deeper reading. Runner-up F reads beautifully at full width, but its default one-of-three pager forces users to bounce between models or tap 'Compare all' to do the core job, and surrounds a single card with redundant chips, dots, a '1 of 3' counter, and an overlapping copy button. B also has the clearest live-streaming state by far, with per-column wavy progress indicators, live elapsed timers, blinking cursors, per-model stop buttons in the headers, and one integrated glass composer capsule with a global Stop action. Its MaterialGlass discipline is stronger too: liquid-glass refraction is reserved for the floating tune button and composer capsule while answer panes stay flat and legible, and its Connect screen wraps model chips cleanly instead of clipping them off-screen like A. The narrow ~110dp columns and minor Connect footnote overlap are fixable craft issues, whereas the single-answer or heavily truncated paradigms in A, C, D, E, and F are structural compromises for a comparison tool.",
+      "winner_strengths": [
+        "True simultaneous 3-up comparison in one segmented container with hairline dividers, monospace timing/token metadata, and instant one-tap single-model filter pills for full-width reading.",
+        "Best-in-set streaming clarity and control: per-column elapsed times, wavy M3 Expressive progress indicators, inline block cursors, per-model stop buttons, and a composer-level global Stop button.",
+        "Cohesive Material You tonal hierarchy (deep forest green primary, soft mint secondary containers, warm neutral surfaces) with liquid-glass styling confined to floating controls and clean non-clipping model chips on Connect."
+      ],
+      "winner_flaws": [
+        "Three narrow columns (~110dp each) cause ragged prose, mid-word breaks like 'one-connection-p / er-transfer', and awkward wrapping of inline shell commands; hyphenation/wrapping rules, horizontal code scrolling, and a more prominent single-model reading mode need tuning.",
+        "Shape and alignment inconsistencies: the inactive model filter buttons use squared tab-like corners while 'All' is a full stadium pill, and streaming columns grow taller headers so their divider lines no longer align with the completed column.",
+        "On the Connect screen, the floating bottom 'Sign in with Google' glass pill overlaps and obscures the subscription/API-key footnote text instead of sitting in reserved layout space or inline inside the Gemini card."
+      ],
+      "per_variant_scores": {
+        "v5": {
+          "design": 6,
+          "usability": 4,
+          "slop_freedom": 5,
+          "overall": 5
+        },
+        "v1": {
+          "design": 7,
+          "usability": 8,
+          "slop_freedom": 8,
+          "overall": 8
+        },
+        "v2": {
+          "design": 5,
+          "usability": 3,
+          "slop_freedom": 4,
+          "overall": 4
+        },
+        "v6": {
+          "design": 5,
+          "usability": 4,
+          "slop_freedom": 3,
+          "overall": 4
+        },
+        "v4": {
+          "design": 6,
+          "usability": 5,
+          "slop_freedom": 6,
+          "overall": 5
+        },
+        "v3": {
+          "design": 6,
+          "usability": 6,
+          "slop_freedom": 7,
+          "overall": 6
+        }
+      }
+    },
+    {
+      "judge": "judge_2",
+      "perceived_pick": "D",
+      "true_variant": "v1",
+      "why": "D is the only variation where all three full answers sit side-by-side and stream simultaneously in place, with per-column latency/token headers, wavy progress indicators, per-column stop controls, live cursors, and a clear global Stop button. Its thumb-reachable All/ChatGPT/Claude/Gemini tabs and full-width Ask all three composer occupy their own bottom band rather than covering body text (unlike B and C), and they switch cleanly between three-way comparison and single-model focus whereas runner-up E cuts every finished answer off after a few intro lines and crams five ambiguous floating controls into its bottom bar. D's Connect screen also exposes model choices as visible selectable chips rather than truncating dropdowns. Its MaterialGlass execution is cohesive in sage/forest color roles, though it needs stronger liquid-glass refraction on the bottom tab bar and cleaner pill geometry to match the glassier floating controls of A, E, and F.",
+      "winner_strengths": [
+        "True three-column side-by-side comparison with per-column latency and token counts, plus bottom All/model tabs to jump into full-width single-model reading without losing context.",
+        "Best streaming-state clarity of all candidates: simultaneous live text with cursors in Claude and Gemini columns, per-column wavy progress bars and stop icons, and an unmistakable dark Stop button in the composer.",
+        "Bottom filter tabs and composer sit in a dedicated band below the cards instead of floating over and obscuring answer paragraphs, and the Connect screen uses all-visible model chips with a selected check state instead of truncated dropdowns."
+      ],
+      "winner_flaws": [
+        "Narrow three-column measure causes mid-word line breaks (e.g. 'one-connection-p / er-transfer') and awkward inline-code wrapping; tighten break/hyphenation rules and remove Gemini's card-inside-card table chrome.",
+        "Top-right tune/sliders circle overlaps the prompt card's top-right corner like a badge and gives no explicit Connections label, hurting discoverability of provider sign-in from the comparison screen.",
+        "Connect screen's floating '\u2726 Sign in with Google' pill sits outside the Gemini card and covers the explanatory footnote text, and uses a generic sparkle icon instead of Google sign-in branding.",
+        "Bottom unselected tabs are squarer rounded rectangles next to a full stadium 'All' pill, and the floating bar/composer look mostly flat mint rather than convincingly refractive liquid glass."
+      ],
+      "per_variant_scores": {
+        "v4": {
+          "design": 7,
+          "usability": 7,
+          "slop_freedom": 8,
+          "overall": 7
+        },
+        "v2": {
+          "design": 5,
+          "usability": 4,
+          "slop_freedom": 6,
+          "overall": 4
+        },
+        "v6": {
+          "design": 6,
+          "usability": 5,
+          "slop_freedom": 4,
+          "overall": 5
+        },
+        "v1": {
+          "design": 7,
+          "usability": 8,
+          "slop_freedom": 7,
+          "overall": 8
+        },
+        "v5": {
+          "design": 7,
+          "usability": 7,
+          "slop_freedom": 6,
+          "overall": 7
+        },
+        "v3": {
+          "design": 6,
+          "usability": 6,
+          "slop_freedom": 5,
+          "overall": 6
+        }
+      }
+    },
+    {
+      "judge": "judge_3",
+      "perceived_pick": "C",
+      "true_variant": "v1",
+      "why": "C is the only variation that treats three-way comparison as the default state, placing ChatGPT, Claude, and Gemini side by side with aligned model, timing, and token headers, whereas runner-up E defaults to a one-at-a-time pager and requires tab switches or tapping 'Compare all' to compare. C's streaming feedback is also clearer at a glance, combining per-column wave bars, live text cursors, small per-column stop squares, and a prominent composer stop button, while E reduces off-screen streaming to tiny wave marks in tabs and renders only a small square inside its input field. C's bottom chrome is more disciplined than E's bottom-right pileup where the floating composer, a circular copy button, and an underlying code-block copy bar collide, and C avoids A's redundant two-tier stack of glass selector pills. On Connect, C's model chips wrap cleanly onto two rows with clear selected states instead of B's horizontally clipped chip rows, though C still needs to anchor Gemini's sign-in button inside its card rather than floating it over the footnote.",
+      "winner_strengths": [
+        "Default three-column side-by-side layout keeps all three answers visible simultaneously with aligned headers showing provider icon, name, elapsed time, and token count.",
+        "Best streaming state legibility of the set: wavy progress bars and inline cursors appear directly inside actively streaming columns, paired with a clear composer-level stop button.",
+        "Restrained single-row model filter and one liquid-glass composer avoid redundant stacked control rows, and Connect model chips wrap cleanly with unmistakable dark-green selected states."
+      ],
+      "winner_flaws": [
+        "Narrow three-across columns cause awkward mid-word and mid-command line breaks (such as 'one-connection-p/er-transfer' and split inline code), and the 'All' filter pill does not match the shape or sizing of the adjacent ChatGPT/Claude/Gemini buttons; widen focused reading options, tune line-breaking, and unify the filter into one consistent segmented control.",
+        "On Connect, the floating bottom 'Sign in with Google' glass button is detached from the Gemini card and covers the explanatory footnote text; move that CTA inside the Gemini card, enlarge the tiny per-column header stop squares to accessible touch targets, and reduce the busy polka-dot background behind translucent surfaces."
+      ],
+      "per_variant_scores": {
+        "v6": {
+          "design": 6,
+          "usability": 5,
+          "slop_freedom": 5,
+          "overall": 5
+        },
+        "v5": {
+          "design": 6,
+          "usability": 6,
+          "slop_freedom": 6,
+          "overall": 6
+        },
+        "v1": {
+          "design": 7,
+          "usability": 8,
+          "slop_freedom": 8,
+          "overall": 8
+        },
+        "v4": {
+          "design": 6,
+          "usability": 5,
+          "slop_freedom": 6,
+          "overall": 5
+        },
+        "v3": {
+          "design": 7,
+          "usability": 7,
+          "slop_freedom": 6,
+          "overall": 7
+        },
+        "v2": {
+          "design": 6,
+          "usability": 4,
+          "slop_freedom": 6,
+          "overall": 5
+        }
+      }
+    },
+    {
+      "judge": "judge_4",
+      "perceived_pick": "C",
+      "true_variant": "v1",
+      "why": "C is the only variation that puts all three full answers side by side at once with an All / ChatGPT / Claude / Gemini focus filter, so comparing them is immediate instead of tapping 'Read full answer' on every card (B), swiping a one-at-a-time pager (runner-up D and F), or reading three-line snippets of two models (A and E). Its streaming state is also the most informative and actionable: each column shows live elapsed time, a progress squiggle, and its own stop control, with a high-contrast dark-green global stop button in the composer, whereas D reduces stop to a faint outline square and E relies on a tiny outline square in the top bar. C beats D on layout discipline because D floats a translucent composer over code blocks and stacks two colliding copy buttons at the bottom right, while C reserves dedicated bottom rows for filters and input without covering answer text (the black boxes over emails/model strings appear across all candidates and read as screenshot redactions, not app UI). Finally, C's Connect model chips wrap cleanly into two rows so every model name stays readable, unlike B's horizontally clipped chips and A/D's truncated dropdowns.",
+      "winner_strengths": [
+        "True three-way parallel comparison of full answers with an All / ChatGPT / Claude / Gemini focus filter for single-model reading.",
+        "Best streaming UX: per-column elapsed timers, progress squiggles, individual stop buttons, and a clear dark-green global stop button replacing send.",
+        "Dedicated bottom bar for model filters and composer that never overlaps body text, paired with crisp answer typography and readable green-tinted inline code.",
+        "Connect screen model chips wrap into two rows with clear checkmarks and Connected/Account sign-in status instead of truncating or clipping horizontally."
+      ],
+      "winner_flaws": [
+        "Three narrow columns at the current large body font cause cramped ~18-character lines, ugly mid-word breaks ('one-connection-p / er-transfer'), and a clipped Gemini comparison table; tighten column type scale/leading and enforce word-boundary and code wrapping.",
+        "Model filter shapes are inconsistent: 'All' is a full stadium pill while ChatGPT/Claude/Gemini are squarer rounded-rect tabs, breaking Material 3 Expressive shape cohesion.",
+        "On Connect, the floating 'Sign in with Google' bar sits outside and far below the Gemini card and covers the explanatory footnote; place the button inside the Gemini card and remove the duplicate 'Not connected' body prefix.",
+        "The header question card and detached mint tune circle feel unaligned, and individual answers lack an obvious per-model copy action; toning down or removing the dotted background would also make frosted surfaces cleaner."
+      ],
+      "per_variant_scores": {
+        "v4": {
+          "design": 6,
+          "usability": 6,
+          "slop_freedom": 6,
+          "overall": 6
+        },
+        "v5": {
+          "design": 5,
+          "usability": 5,
+          "slop_freedom": 5,
+          "overall": 5
+        },
+        "v1": {
+          "design": 7,
+          "usability": 8,
+          "slop_freedom": 7,
+          "overall": 8
+        },
+        "v3": {
+          "design": 6,
+          "usability": 7,
+          "slop_freedom": 6,
+          "overall": 7
+        },
+        "v6": {
+          "design": 5,
+          "usability": 6,
+          "slop_freedom": 5,
+          "overall": 6
+        },
+        "v2": {
+          "design": 4,
+          "usability": 4,
+          "slop_freedom": 5,
+          "overall": 4
+        }
+      }
+    },
+    {
+      "judge": "judge_5",
+      "perceived_pick": "D",
+      "true_variant": "v1",
+      "why": "D is the only variation that treats comparing three answers as a simultaneous side-by-side task rather than a single-answer feed with tabs or tiny previews. All three full responses and their live streaming cursors, elapsed timers, wave progress bars, and per-model stop controls are visible at once, while the All/model filter row still offers focused single-answer reading. It also keeps the filter row and glass composer cleanly below the scrolling content instead of covering text with stacked floating controls like B, C, and E. The closest runner-up, F, shows all three lead recommendations together, but its contradictory chevron and 'Read full answer' controls, ambiguous 'Resend' send button, five-piece bottom bar, and horizontally clipped model chips make it far rougher in daily use.",
+      "winner_strengths": [
+        "True simultaneous three-column comparison of full answers with compact collapsible question header, plus All/ChatGPT/Claude/Gemini filter pills for focused single-model reading",
+        "Clearest live streaming state of all six: per-column elapsed timers, wavy progress tracks, blinking text cursors, per-model stop squares, and a global stop action in the composer",
+        "Thumb-reachable filter row and mint glass composer sit cleanly below the content without obscuring answer lines, unlike the overlapping floating stacks in B, C, E, and A's tiny previews"
+      ],
+      "winner_flaws": [
+        "Narrow column measure causes awkward mid-word and mid-token breaks ('one-connection-p / er-transfer', 'std::thread') and Claude's multi-line bold opening gets heavy; tune typography/hyphenation and make focus-mode switching more prominent",
+        "On Connect, the floating bottom 'Sign in with Google' pill sits outside the Gemini card and overlaps the billing footnote; move the Google CTA inside Gemini's card, nest the sliders button cleanly in the top bar instead of a detached overlapping circle, and unify the mismatched filter-pill corner radii"
+      ],
+      "per_variant_scores": {
+        "v4": {
+          "design": 7,
+          "usability": 5,
+          "slop_freedom": 7,
+          "overall": 6
+        },
+        "v2": {
+          "design": 5,
+          "usability": 4,
+          "slop_freedom": 5,
+          "overall": 5
+        },
+        "v6": {
+          "design": 6,
+          "usability": 6,
+          "slop_freedom": 4,
+          "overall": 5
+        },
+        "v1": {
+          "design": 7,
+          "usability": 8,
+          "slop_freedom": 8,
+          "overall": 8
+        },
+        "v3": {
+          "design": 7,
+          "usability": 7,
+          "slop_freedom": 7,
+          "overall": 7
+        },
+        "v5": {
+          "design": 6,
+          "usability": 6,
+          "slop_freedom": 6,
+          "overall": 6
+        }
+      }
+    },
+    {
+      "judge": "judge_6",
+      "perceived_pick": "A",
+      "true_variant": "v1",
+      "why": "A is the only variation that puts all three answers side by side by default in equal-weight, independently scrollable columns with latency and token metadata, so direct cross-model comparison needs no paging, accordion taps, or hunting below the fold. Its parallel streaming feedback is also the strongest on a comparison screen: M3 Expressive wavy progress bars, block cursors, and per-column stop icons sit right inside each active model column while the liquid-glass composer switches to a bold dark-green Stop button. Against runner-up C, A does not truncate every completed answer to a four-line teaser behind 'Read full answer', and it avoids C's ambiguous bottom cluster of two chevron buttons, a floating person icon, and a Resend pill with a send-plane icon. Its frosted mint glass composer, Material You green roles, and restrained card surfaces also avoid the triple-stacked control spam of E, the lopsided bento hierarchy of D, and the overlapping floating pills of B and F.",
+      "winner_strengths": [
+        "True equal-weight three-up columns with per-model latency/token metadata and All/ChatGPT/Claude/Gemini focus filters give the most direct answer comparison of any candidate.",
+        "Best parallel streaming legibility: per-column M3 wavy progress bars, live block cursors, per-model stop affordances, and a large high-contrast Stop button in the floating composer.",
+        "Cohesive light Material You green palette with convincing frosted-glass refraction on the composer and floating controls, clear model branding, and minimal decorative chrome."
+      ],
+      "winner_flaws": [
+        "Narrow third-width columns produce frequent mid-word breaks (e.g. 'one-connection-p/er-transfer') and split code commands, amplified by harsh neon-mint inline code highlights; tune body type size and wrapping or allow wider horizontally snapping columns, and soften code background tint.",
+        "Filter chip shape language is inconsistent: 'All' is a stadium pill while ChatGPT, Claude, and Gemini are squarer rounded rectangles with smaller corner radii; unify them to matching M3 Expressive pill shapes.",
+        "On the Connect screen, the bottom-floating 'Sign in with Google' glass bar overlaps and hides the footer disclaimer and sits detached from Gemini's card, which repeats 'Not connected' twice and hides its inline sign-in CTA; move Gemini's sign-in inside its card and reserve bottom content padding.",
+        "The mint circular tune button overlaps the top-right corner of the prompt card awkwardly; dock it cleanly inside the header row with proper alignment."
+      ],
+      "per_variant_scores": {
+        "v1": {
+          "design": 8,
+          "usability": 8,
+          "slop_freedom": 8,
+          "overall": 8
+        },
+        "v2": {
+          "design": 6,
+          "usability": 4,
+          "slop_freedom": 6,
+          "overall": 5
+        },
+        "v5": {
+          "design": 7,
+          "usability": 7,
+          "slop_freedom": 7,
+          "overall": 7
+        },
+        "v4": {
+          "design": 6,
+          "usability": 6,
+          "slop_freedom": 7,
+          "overall": 6
+        },
+        "v6": {
+          "design": 5,
+          "usability": 5,
+          "slop_freedom": 4,
+          "overall": 4
+        },
+        "v3": {
+          "design": 7,
+          "usability": 6,
+          "slop_freedom": 7,
+          "overall": 6
+        }
+      }
+    }
+  ]
+}

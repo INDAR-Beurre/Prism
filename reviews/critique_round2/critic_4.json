@@ -1,0 +1,94 @@
+{
+  "lens": "ai-slop-hunter",
+  "design": 8.1,
+  "usability": 7.5,
+  "works": 8.5,
+  "slop_level": 1.8,
+  "summary": "Genuinely low-slop MaterialGlass craft, earned rather than assumed: single tonal color family (primaryContainer/primary chrome over opaque surfaceContainer reading surfaces), Google Sans Flex type with weight-led hierarchy, zero emoji chrome, zero purple/indigo gradients, zero gradient-clipped text, zero glowing dots, kickers, ordinal markers, invented stats, or AI marketing voice. The real remaining flaws are layout/craft defects, not template slop: OAuthSheet puts navigationBarsPadding/padding AFTER verticalScroll so the error-state Cancel/Try again row is visibly clipped at the screen edge over the gesture bar; narrow triptych columns force mid-word breaks like 'Recommenda / tion:'; and glass bars sit docked below content over a synthetic radial-wash + dot-grid wallpaper so they refract wallpaper dots rather than passing app content.",
+  "slop_triage": [
+    "Scanner run: `node .../scan.mjs app/src/main/java/app/prism/ui` reported 'scanned 0 files' because scan.mjs only indexes web extensions (.tsx/.css/etc.), not .kt. Triage below therefore comes from manual review, rendered screenshots, and rg pattern sweeps across ui/production, ui/sheets, ui/glass, and ui/theme.",
+    "Tell 01 (indigo/violet gradient): KEPT/ABSENT in chrome — no linearGradient fills or purple button washes anywhere. PrismTheme.kt:29 includes a single purple seed (0xFF7E57C2) inside a 6-seed Material You accent picker (cobalt, green, teal, coral, purple, pink) — legitimate user choice, not an indigo→violet brand gradient.",
+    "Tell 06 (gradients as atmosphere): PARTIAL TELL — PrismBackdrop.kt:45-66 paints three radial tonal washes plus a 22dp dot lattice behind the whole app. Justified in comments as giving glass bevels something to refract (echoing materialglass-rules.md dot-grid guidance), and subtle (0.11–0.17 alpha), but in docked non-overlapping chrome it functions mostly as decorative speckled wallpaper. Flagged low.",
+    "Tell 04/05 (semantic rainbow / one-hue status boxes): ABSENT — error copy in ProductionShell.kt:675 and OAuthSheet.kt:98-102 is plain scheme.error text on a neutral surfaceContainer surface, with no red-on-red rounded alert card.",
+    "Tell 09/13 (decorative italics / highlighted keywords): FALSE POSITIVE — italics in ProductionMarkdown.kt:150,203 and colored inline code (primary mono) map faithfully to Markdown emphasis, blockquotes, and code spans; bullet numerals in primary are restrained list markers. Keep.",
+    "Tell 10 (kickers above headings): ABSENT — the small label above PromptHeader is either the real conversation title or 'Earlier turn', which adds actual state information when browsing turn history. 'Appearance' / 'Model' in sheets are functional form group labels.",
+    "Tell 15 (emoji everywhere): ABSENT — grep for common emoji ranges and ✨⚡🔒🚀 across production/glass/sheets returned zero emoji. Provider identity uses drawn vector marks and standard Material icons.",
+    "Tell 16 (glowing status dot): ABSENT — lane state is carried by plain text status lines ('6.4s · 486 tok', 'Stopped', 'Demo · live'), a 10dp wavy progress slot only while active, and at most a single flat CheckCircle on connected cards.",
+    "Tell 17 (colored-left-border callouts): ABSENT — Markdown quotes use italic onSurfaceVariant text with a 6dp indent and no colored bar; tables are flattened into hairline-divided rows.",
+    "Tell 19 (glassmorphism on everything) and MaterialGlass color rules: INTENTIONAL COMPLIANCE — glass is restricted to floating chrome controls (Accounts pill, icon buttons, lens segmented bar, composer, Done pill); all scrolling prose panes and PromptHeader are opaque Surface surfaces as docs/materialglass-rules.md requires. Single primary color family is held across all glass chrome on a screen (tintAlpha 0.62 vs spec's ~0.75 noted only as a minor doc mismatch).",
+    "Tell 21 (corners that don't nest) and 22 (border dying at corners): MOSTLY CLEAN — 18dp outer pane with 10dp code Surface and inner padding; 0.5dp HorizontalDivider is straight edge-to-edge inside the pane; rounded borders are applied on the same box they draw on. Lens bar active segment is a nested pill with 5dp clearance, visually concentric.",
+    "Tell 23 (badge spam) and 28 (all-caps chip grid): FALSE POSITIVE — TurnChip ('Turn 1', 'Latest') and FriendlyModelChips are real interactive radio/tab controls with Role.RadioButton / Role.Tab semantics for selecting a model or inspecting an ordered prior turn, not decorative 'Beta/New' pills. Kept.",
+    "Tell 24 (crude primitive marks / bare fallback letters): MINOR REAL TELL — BrandMarks.kt ChatGPT six-circle rosette merges into a polka-dot disc at 15dp, and Gemini's unconnected OAuth CTA uses a bare Text(\"G\") letter as a logo stand-in (ProductionShell.kt:1107). Flagged low.",
+    "Tell 29 (invented stat row): ABSENT — '6.4s · 486 tok' figures are real elapsed/token measurements from completed non-demo lanes and are deliberately hidden on Demo lanes. Honest telemetry, keep.",
+    "Tell 30 (01/02/03 section markers): ABSENT — 'Turn 1', 'Turn 2' refer to genuine chronological turn order, which taxonomy explicitly permits. Keep.",
+    "Tell 31 (cards inside cards): ABSENT — ProductionMarkdown.kt:240 explicitly renders tables as flat label/value rows ('no nested card chrome inside the answer pane'); code blocks are the only inner surface and represent a distinct embedded object. Provider cards and Settings history rows are single-level surfaces.",
+    "Tell 32 (one gap everywhere): FALSE POSITIVE — spacing is varied by relationship (2dp label gap, 3dp masthead meta gap, 7dp markdown block gap, 8dp control band gap, 16dp settings section rhythm, 22dp provider cards).",
+    "Tell 33/34/35 (Inter default / tasteful terminal / editorial dashboard): Google Sans Flex variable is a deliberate MaterialGlass type choice (not Inter), no serif/cream/greeting editorial costume exists. Plex Mono is mostly confined to code and telemetry, EXCEPT a real small leak: Type.kt:74 overrides global M3 labelSmall with Plex Mono ('The landing screen's monospace captions'), which puts mono 'Stopped' beside sans 'Retry'. Flagged low.",
+    "Tell 14 (AI copywriting voice): ABSENT in UI chrome — strings like 'Ask all three', 'Include in next question', 'PKCE + state verification...', and the OAuth state error are specific, plain, and non-hyped. Demo sample bodies repeat an italic 'Demo mode (offline sample) — connect...' footer; demo labeling itself is intentional honesty, only the redundant in-body boilerplate is noted as low clutter.",
+    "Harness redaction tokens ('claude-sonnet-5-5', 'claude-haiku-5-5') treated per EVIDENCE_INDEX.md instruction as external sanitizer placeholders, NOT app bugs."
+  ],
+  "strengths": [
+    "Strict separation of glass chrome and opaque reading surfaces: AGSL bevelled glass on Accounts/lens bar/composer/Done while answers sit on calm opaque surfaceContainer tonal cards (light and dark screenshots both confirm legibility and correct light status-bar icons in dark mode).",
+    "One color family per screen: primaryContainer glass tints, primary active lens pill, and onPrimaryContainer/onPrimary content colors stay coherent without competing secondary/tertiary accent chrome.",
+    "Honest, non-slop telemetry and state labeling: real seconds/token counts on live lanes, 'Demo · live' / 'Demo · sample' in mastheads and 'Demo · offline sample' in Focus, explicit 'Stopped' state with Retry that survives process kill and relaunch (w2_stopped_turn_persisted.png).",
+    "Markdown layout shows real anti-slop decisions: no nested cards for tables, no left-border quote bars, no neon code blocks, explicit zero-width break hints for long hyphenated/slashed identifiers, and soft bottom fade instead of hard mid-glyph clipping.",
+    "Specific, human copy on security and auth surfaces: OAuth state-mismatch error explains what happened and how to recover while preserving the user's pasted URL; Connections footer plainly distinguishes OAuth subscription limits from per-token API key billing and Keystore storage.",
+    "Strong functional verification evidence: 12/12 unit tests pass (0 failures, 0 errors in CoreLogicTest and WireProtocolTest XMLs, covering RFC 7636 PKCE, SSE edge cases, wrong-state loopback rejection, and 1:1 transcript isolation), both debug and release APKs exist and postdate source, and real emulator screenshots cover done, streaming, stopped+relaunch, turn history, Connect, Settings, and OAuth state-guard flows."
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/sheets/OAuthSheet.kt:57-63 (and same modifier order in AppSettingsSheet.kt:86-89); visible in w2_oauth_state_guard_error.png and w2_settings_sheet.png",
+      "problem": "Modifier order puts .navigationBarsPadding() and .padding(bottom = 44.dp) AFTER .verticalScroll(...), so they become part of the scrolled child rather than padding the viewport. In w2_oauth_state_guard_error.png the bottom 'Cancel' and 'Try again' recovery row is sliced off at the bottom screen edge and collides with the gesture navigation pill; in w2_oauth_sheet_keyboard.png that row sits below the fold. AppSettingsSheet shows the same crowd with 'Saved conversations / New chat' pressed against the gesture bar.",
+      "fix": "Move .navigationBarsPadding() (and sheet bottom inset spacing) BEFORE .verticalScroll(...), keep content padding inside the scroll lambda, and hoist the primary error-recovery actions ('Try again' / 'Cancel') into a fixed bottom bar or above the fold on OAuthSheet so a user recovering from a state error never hunts for them. Also switch OAuthSheet's pasted field state to rememberSaveable so rotated retries keep the pasted URL."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:438-450, 664-678 and ProductionMarkdown.kt:172-178, 118-130; visible in w2_shell_done.png (Gemini and ChatGPT columns)",
+      "problem": "Three equal columns on a portrait phone leave ~92dp of text measure, producing 3-4-word lines and mid-word breaks of bold lead-ins — e.g. '**Recommendation:**' renders as 'Recommenda' / 'tion: Go.' and 'Time to first working sync' spans 3 lines. Lane header title (12.5sp SemiBold) and answer headings/body (12.5sp Bold/Regular) also share the same point size, relying entirely on weight to distinguish chrome from content.",
+      "fix": "Reduce mid-word tearing on narrow panes (e.g. slightly narrower body size like 12sp with tighter tracking or allow 2-column default with an explicit 3-up toggle, and widen lane text end padding asymmetry cleanly); give CompactMarkdown PBlock.Heading a small step above body (e.g. 13.5sp Bold) where it doesn't crowd the masthead so section titles don't merge with the prose stream."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/glass/PrismBackdrop.kt:40-66 and ProductionShell.kt:262-286; visible around pane margins in all light/dark compare screenshots",
+      "problem": "The glass lens bar and composer sit in a dedicated non-overlapping bottom band ('never overlaps answer text'), so the AGSL refraction never bends real app content — only PrismBackdrop's three radial washes and 22dp dot lattice. Those dots remain visible as speckled wallpaper in margins/gaps, and the 3 radial washes are the closest thing in the app to taxonomy tell 06 (atmospheric gradients).",
+      "fix": "Keep the safe non-overlapping bottom band if text protection is the priority, but simplify PrismBackdrop in production to a flat tonal surface (or a single very faint wash) so margins read as clean Material You space rather than graph paper; reserve the dense dot lattice for a glass showcase/debug screen where judging refraction is the point. Alternatively let the lens bar float over the pane bottom with a content inset so glass bends real scrolling surfaces."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:504 (Icons.Outlined.Stop at 16.dp inside 38.dp MastheadIconButton); visible in w2_shell_stream.png and w2_live_demo_labels.png",
+      "problem": "The per-lane stop control renders as a tiny hollow 16dp outline square floating beside the masthead. In screenshots it reads like an unchecked checkbox, an empty icon slot, or a missing-glyph tofu box ('□'), especially next to ChatGPT's clearer overlapping-rectangles copy icon.",
+      "fix": "Use a filled rounded stop glyph (Icons.Filled.Stop or a drawn 12dp rounded square with 3dp corner radius) on a subtle tonal tonal-container surface, or a compact 'Stop' text chip, keeping the 48dp touch target and existing contentDescription."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:886-923 and tintAlpha = 0.62f call sites (~213, 221, 345, 723, 994); visible in w2_shell_done.png",
+      "problem": "Composer placeholder uses onPrimaryContainer at 0.62 alpha and the idle send button uses a 0.12-alpha circle with a 0.38-alpha arrow over already-translucent (0.62 alpha instead of the MaterialGlass spec's ~0.75) primaryContainer glass. In w2_shell_done.png 'Ask all three' and the pale arrow look washed out, and GlassPill.kt's KDoc claims '75% alpha container tint' while passing 0.62.",
+      "fix": "Raise composer placeholder alpha to ~0.72–0.78 for legibility over textured backdrop dots, give the send button a clearer resting container role, and align GlassPill/tintAlpha defaults (or its KDoc) with the MaterialGlass ~0.75 container-tint rule."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/dev/supergooey/materialglass/ui/theme/Type.kt:69-78 consumed at app/src/main/java/app/prism/ui/production/ProductionShell.kt:549; visible in w2_stopped_turn_persisted.png",
+      "problem": "Global M3 labelSmall is overridden with IBM Plex Mono from a 'landing screen's monospace captions' comment. As a result the lane CANCELLED footer renders 'Stopped' in monospace immediately beside the sans-serif 'Retry' TextButton, creating an unchosen two-voice label pair (minor evolved tell 34 leak).",
+      "fix": "Restore labelSmall to the Google Sans Flex family (labelSmall.inGoogleSans()) and apply plex explicitly only to telemetry/code call sites that genuinely want tabular mono metadata."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/glass/BrandMarks.kt:34-50 and ProductionShell.kt:1107; visible in w2_shell_done.png and w2_oauth_sheet_keyboard.png",
+      "problem": "The ChatGPT mark draws six overlapping stroked circles plus a center dot; at 15dp masthead size the strokes merge into a teal disc with pale pinpricks (reads like a dotted sphere/polka-dot button, and like a spotted cookie on the green OAuth button in LocalContentColor). On Gemini's unconnected sign-in button, a plain Text(\"G\") letter stands in for Google's brand mark.",
+      "fix": "Draw the actual six-link OpenAI rosette outline (interleaved arc segments with negative-space knots, no filled overlapping interiors) or use a crisp pre-rendered vector path from official brand geometry, and replace Text(\"G\") with a proper four-color/vector Google G mark or omit the glyph."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:303, 518, 523; app/src/main/java/app/prism/ui/sheets/AppSettingsSheet.kt:176-184",
+      "problem": "Several touch targets and rows are tight for Material You ergonomics: TurnChip is 30dp tall and MastheadIconButton is 38dp (below the 48dp accessibility floor), and Settings groups 'Save instructions' (disabled grey pill) in the same top-aligned Row as 'Manage accounts & models' (unrelated navigation TextButton that wraps onto two lines in w2_settings_sheet.png). Also OAuthSheet.kt:84 gives CircularProgressIndicator only .height(20.dp), risking a squashed non-circular spinner during EXCHANGING.",
+      "fix": "Increase TurnChip and MastheadIconButton minimum touch targets to 44-48dp (visual size can stay via padding), move 'Manage accounts & models' out of the prompt-save row into its own section/divider row, and use a fixed .size(20.dp) (or wrap CircularProgressIndicator in a 20dp Box) for the exchanging indicator."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/data/provider/DemoStreamClient.kt (italic footers in all 3 samples); visible in w2_turn_history_view.png alongside ProductionShell.kt Demo · sample labels",
+      "problem": "Demo transparency is good and intentional, but it is currently stated three times over: masthead 'Demo · sample', the dark snackbar banner, AND a 2-3 line italic '*Demo mode (offline sample) — connect ...*' footer appended to every answer body. In w2_turn_history_view.png all three columns end in near-identical italic boilerplate that crowds the real answer text (and scroll position in that screenshot sits mid-footer rather than showing fresh turn content).",
+      "fix": "Keep the masthead 'Demo · sample' / 'Demo · offline sample' labels (and at most a single non-blocking first-run snackbar) and drop the repeated per-answer italic marketing-style connect footer from the sample bodies so comparison surfaces stay pure sample content."
+    }
+  ]
+}

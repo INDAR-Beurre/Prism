@@ -1,0 +1,22 @@
+{
+  "pick": "B",
+  "why": "B is the only variation that lets a user actually compare all three answers at once in the default view, pairing a clean three-pane split with per-column timing/token metadata and one-tap All / ChatGPT / Claude / Gemini filter pills that expand any model to full width for deeper reading. Runner-up F reads beautifully at full width, but its default one-of-three pager forces users to bounce between models or tap 'Compare all' to do the core job, and surrounds a single card with redundant chips, dots, a '1 of 3' counter, and an overlapping copy button. B also has the clearest live-streaming state by far, with per-column wavy progress indicators, live elapsed timers, blinking cursors, per-model stop buttons in the headers, and one integrated glass composer capsule with a global Stop action. Its MaterialGlass discipline is stronger too: liquid-glass refraction is reserved for the floating tune button and composer capsule while answer panes stay flat and legible, and its Connect screen wraps model chips cleanly instead of clipping them off-screen like A. The narrow ~110dp columns and minor Connect footnote overlap are fixable craft issues, whereas the single-answer or heavily truncated paradigms in A, C, D, E, and F are structural compromises for a comparison tool.",
+  "scores": [
+    {"label": "A", "design": 6, "usability": 4, "slop_freedom": 5, "overall": 5},
+    {"label": "B", "design": 7, "usability": 8, "slop_freedom": 8, "overall": 8},
+    {"label": "C", "design": 5, "usability": 3, "slop_freedom": 4, "overall": 4},
+    {"label": "D", "design": 5, "usability": 4, "slop_freedom": 3, "overall": 4},
+    {"label": "E", "design": 6, "usability": 5, "slop_freedom": 6, "overall": 5},
+    {"label": "F", "design": 6, "usability": 6, "slop_freedom": 7, "overall": 6}
+  ],
+  "strengths": [
+    "True simultaneous 3-up comparison in one segmented container with hairline dividers, monospace timing/token metadata, and instant one-tap single-model filter pills for full-width reading.",
+    "Best-in-set streaming clarity and control: per-column elapsed times, wavy M3 Expressive progress indicators, inline block cursors, per-model stop buttons, and a composer-level global Stop button.",
+    "Cohesive Material You tonal hierarchy (deep forest green primary, soft mint secondary containers, warm neutral surfaces) with liquid-glass styling confined to floating controls and clean non-clipping model chips on Connect."
+  ],
+  "flaws": [
+    "Three narrow columns (~110dp each) cause ragged prose, mid-word breaks like 'one-connection-p / er-transfer', and awkward wrapping of inline shell commands; hyphenation/wrapping rules, horizontal code scrolling, and a more prominent single-model reading mode need tuning.",
+    "Shape and alignment inconsistencies: the inactive model filter buttons use squared tab-like corners while 'All' is a full stadium pill, and streaming columns grow taller headers so their divider lines no longer align with the completed column.",
+    "On the Connect screen, the floating bottom 'Sign in with Google' glass pill overlaps and obscures the subscription/API-key footnote text instead of sitting in reserved layout space or inline inside the Gemini card."
+  ]
+}

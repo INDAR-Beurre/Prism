@@ -1,0 +1,65 @@
+{
+  "lens": "usability-ux",
+  "design": 8.2,
+  "usability": 6.2,
+  "works": 6.9,
+  "slop_level": 2.1,
+  "summary": "Prism has a distinctive, well-crafted MaterialGlass triptych and convincing live fan-out/error-isolation evidence, with very little generic AI visual slop. However, core product journeys are unfinished: multi-turn history is collected but never rendered, per-lane retry can race a subsequent send, demo output looks like real provider output above the fold, and expired-credential errors only offer a futile Retry.",
+  "strengths": [
+    "The triptych-to-focused-lens model is genuinely suited to comparison: fixed masthead dividers stay aligned during streaming, the sliding All/ChatGPT/Claude/Gemini lens bar is clear, and full-width focus restores comfortable prose typography.",
+    "MaterialGlass execution is restrained and functional rather than decorative: glass is kept on floating pills and navigation controls while long answers sit on opaque tonal surfaces; light and dark screenshots both have strong text contrast and correct status-bar icon treatment.",
+    "Error isolation works in the real ViewModel evidence: Claude's HTTP 401 lane fails and exposes Retry while ChatGPT and Gemini continue streaming, and per-lane Stop plus global Stop give users meaningful control over long generations.",
+    "The Connections flow is informative for a first-run user: it distinguishes subscription OAuth from metered API keys, offers model chips plus custom model IDs, masks API-key entry, and exposes account sign-in alongside API-key fallback.",
+    "Protocol fundamentals are solid: PKCE/state checks, Keystore-backed credentials, loopback callback plus manual paste and Claude copy-code paths are present, and all 11 unit tests (7 CoreLogicTest + 4 WireProtocolTest) pass with provider-specific SSE/parser coverage."
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:164-275; app/src/main/java/app/prism/compare/MainActivity.kt:128-134; app/src/main/java/app/prism/PrismViewModel.kt:544-556",
+      "problem": "Multi-turn conversations and saved chats lose their visible history. ViewModel stores prior turns and includes them in model context, and openChat loads chat.turns.dropLast(1) into state.turns, but VariantData never passes turns to ProductionShell; the UI renders only the latest prompt and latest lane answers. After asking a follow-up, or reopening a multi-turn saved chat, the user cannot read, compare, copy, or verify earlier turns even though the app says the chat has N turns.",
+      "fix": "Pass the full turn timeline into the compare UI and render navigable turns (a vertical LazyColumn of prompt + per-turn triptych, or a clearly labeled turn switcher with previous/next and expandable earlier answers). When opening a saved chat, keep all turns visible and scroll to the latest turn rather than making dropLast(1) data unreachable."
+    },
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/PrismViewModel.kt:291-357, 466-499",
+      "problem": "Per-lane retry runs in an independent viewModelScope job outside turnSupervisor. If the original lanes finish while the retried lane is still streaming, the original supervisor calls persistCurrentTurn (saving partial text with STREAMING status) and sets global streaming=false. The composer then switches from Stop to Send; tapping Send executes turnSupervisor?.cancel() and laneJobs.clear() without cancelling that still-running retry job. Its stale runLane updates can then write an old answer into a lane for the new prompt.",
+      "fix": "Use one turn-scoped supervisor per generation (or explicit child jobs in a coroutineScope) for initial and retried lanes alike. Derive streaming from active lane jobs, persist only after all current-turn jobs finish, and make a new send cancel and join all outstanding lane jobs before resetting lanes. Guard state updates and persistence with a generation/turn token so stale jobs cannot mutate a newer prompt."
+    },
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:580-622, 682-685, 790-795, 837-850; app/src/main/java/app/prism/data/provider/DemoStreamClient.kt:61-83",
+      "problem": "Demo answers are effectively presented as real branded responses until the very end of a long answer. The masthead shows ChatGPT/Claude/Gemini branding plus realistic elapsed time and token counts (e.g. 7.1s · 149 tok in live_app_done.png), lane.authLabel ('Demo (offline sample)') is never rendered by LaneAnswer or lensStatusLine, and the only disclosure is an italic footer below the fold. Above-the-fold output therefore looks like a live provider reply and can mislead users evaluating model quality.",
+      "fix": "Render a persistent 'Demo · offline sample' badge in every demo lane masthead and full-width lens subtitle, plus a compact banner above the comparison. Never display simulated latency/token counts without labeling them simulated (or omit them in demo lanes), and surface the disclosure before streaming starts rather than only in the answer footer."
+    },
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:757-768; app/src/main/java/app/prism/PrismViewModel.kt:171-174, 592-597; screenshot live_error_isolation_401.png",
+      "problem": "Auth and rate-limit recovery dead-ends on Retry. friendly() only translates network/timeout failures, so an expired session or bad key displays raw text such as 'HTTP 401: invalid x-api-key' with a single Retry action. Retrying immediately with the same invalid credential predictably fails again; there is no Reconnect/Re-authenticate or Replace API key shortcut, and 429/quota responses similarly get raw truncation rather than quota/reset guidance. Disconnect itself is immediate and has no confirmation.",
+      "fix": "Classify HTTP 401/403, invalid_grant, and 429/quota errors into human messages. For 401/403 show 'Reconnect account' or 'Replace API key' buttons that open Connections focused on that provider and preserve the failed question for automatic or one-tap retry after auth; for 429 explain provider rate/plan limits and honor retry-after/backoff before enabling retry. Confirm Disconnect when an account is active, or offer Undo."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/sheets/OAuthSheet.kt:51-115",
+      "problem": "The manual paste OAuth fallback is fragile with the keyboard open. Its root Column has neither verticalScroll nor imePadding, and the two action buttons sit in a non-wrapping Row. On smaller screens or larger font sizes, focusing the code field can obscure Complete sign-in, Cancel, or Try again. Additionally, Complete sign-in clears 'pasted' immediately before validation/exchange; an invalid code or failed exchange discards the user's pasted string and forces them to re-copy it.",
+      "fix": "Make the sheet content vertically scrollable with .verticalScroll(rememberScrollState()).imePadding() (or use ModalBottomSheet content insets), wrap buttons with FlowRow, and apply a sensible text input action for Done/Go. Keep pasted text until ViewModel reports successful exchange, and expose a parsing/exchange error next to the field without clearing it."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:512-555, 629-643, 746-750; app/src/main/java/app/prism/ui/production/ProductionMarkdown.kt:173-175, 229-253",
+      "problem": "The default All view is cramped for real prose and code. Each third-width pane uses 12sp body text in roughly 105–115dp of content width (visible in the 2–4-word ragged lines in compare_done_light.png), 10sp horizontally scrolling code blocks nested inside the vertical gesture area, a 28dp code-copy target, and 34dp masthead Stop/Copy targets below Android's 48dp guidance. All panes also share one pixel scroll offset clamped independently per column, so shorter columns pin at their bottom while longer columns keep moving and cross-model ideas drift out of alignment; there is no scrollbar, fade, or position indicator.",
+      "fix": "Make full-width focus the primary reading path after answers complete or enlarge compact text to at least 14sp with a prominent 'Expand' cue on each lane. Replace inline 10sp horizontally scrolling code blocks in triptych with a compact file/code summary that opens a full-width code sheet. Raise icon targets to at least 48dp, add visible scroll affordances/scroll-to-top, and offer independent column scrolling (or percentage-based scroll sync) rather than clamping unequal content to one shared pixel offset."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:170, 425-433, 878-889; app/src/main/java/app/prism/PrismViewModel.kt:135-141, 291-299; app/src/main/java/app/prism/ui/variant/VariantContract.kt:61",
+      "problem": "The composer promises 'Ask all three' regardless of what will actually answer, and users cannot control target lanes from the shell. enabledProviders and onToggleLaneEnabled exist in ViewModel/callback contracts but ProductionShell never renders a lane-enable control, so excluding one provider requires disconnecting it. With only one account connected, the prompt card still says 'Ask all three the same question.' and the other two panes show repetitive 'Account not connected' states. The input is also singleLine with ImeAction.Send (poor for multiline prompts or pasted code) and draft uses remember rather than rememberSaveable, losing an unsent draft on activity recreation.",
+      "fix": "Expose per-provider inclusion chips/toggles in Connections and/or composer context, make copy dynamic ('Ask 2 connected models' / 'Reply to ChatGPT'), and collapse or clearly group inactive lanes. Use a multiline text field (maxLines 4–5) with an explicit Send button, and persist the unsent draft with rememberSaveable or ViewModel state."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/sheets/AppSettingsSheet.kt:93-185; app/src/main/java/app/prism/compare/MainActivity.kt:180-182",
+      "problem": "Revisiting and managing saved chats is buried and risky. Saved conversations and New chat sit at the bottom of a settings sheet below appearance swatches, wallpaper/palette switches, demo mode, and shared instructions, reached via a generic gear icon (whose accessibility label says 'Settings and history' despite no visible history affordance). History is capped at the first 20 items with no search, and Delete permanently removes a conversation immediately with no confirmation or Undo.",
+      "fix": "Give History/New chat a first-class top-bar or drawer entry separate from appearance settings, show searchable/full saved conversations with prompt previews, and make delete reversible via a Snackbar Undo or a lightweight confirmation dialog. Also increase the 36dp unlabeled seed-color circles to >=48dp touch targets with content descriptions and selected-state semantics."
+    }
+  ]
+}

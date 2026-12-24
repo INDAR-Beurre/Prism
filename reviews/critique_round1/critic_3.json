@@ -1,0 +1,72 @@
+{
+  "lens": "functional-verification",
+  "design": 8.4,
+  "usability": 7.5,
+  "works": 8.2,
+  "slop_level": 2.0,
+  "summary": "Prism genuinely works as an Android app, not a mock: three demo lanes stream concurrently through the real ViewModel and render Markdown to DONE with latency/token metadata; Focus lens, global and per-lane Stop (partial text preserved), Retry, Connections, Keystore-backed API key storage, live Gemini Test-connection networking, OAuth PKCE Custom Tab launch and real token-endpoint exchange all executed on emulator-5554. OAuth invalid-code paste produced an authentic OpenAI HTTP 401 inside the sheet without crashing, and a fake Gemini API key produced Google's real HTTP 400 in Test connection while being stored AES-GCM encrypted (zero plaintext in SharedPreferences). All 11 unit tests pass and test real wire/crypto/transcript logic. End-to-end success with real paid ChatGPT/Claude/Gemini accounts could not be tested (no user credentials; not itself a code defect), and defects found include lost persistence for globally stopped turns, optional OAuth state enforcement when state is omitted, slow/ANR-prone first cold startup on the emulator, and hidden Retry for stopped lanes in All view.",
+  "strengths": [
+    "Real concurrent three-lane streaming architecture with independent per-provider Jobs, SSE parsers and socket cancellation; all three demo lanes observed simultaneously live (0.8s live / 0.8s live / 0.7s live) with partial text, wavy progress bars and cursors.",
+    "Strong security hygiene at rest: KeystoreVault uses AES-256-GCM with a non-exportable AndroidKeyStore key; saved API key appeared only as base64 IV:ciphertext in prism_secure_vault.xml while prism_prefs.xml contained only auth preference flags; Disconnect wiped vault entries; android:allowBackup=false.",
+    "Genuine OAuth plumbing: Chrome Custom Tab intent launched the full auth.openai.com/oauth/authorize URL with client_id, loopback redirect_uri (127.0.0.1:1455/auth/callback), code_challenge, code_challenge_method=S256 and state; manual code exchange hit the real OpenAI token endpoint and surfaced HTTP 401.",
+    "Provider network endpoints are authentic: host probes of Codex Responses (401), OpenAI Responses (401), Anthropic Messages (401 invalid x-api-key), Code Assist streamGenerateContent (401 UNAUTHENTICATED), AI Studio streamGenerateContent (400 API_KEY_INVALID), Google token endpoint (401 invalid_client) and Anthropic token endpoint (429 JSON rate_limit_error, proving URL is live) all responded with provider-native errors.",
+    "1:1 context isolation by design and tested: Transcript.forProvider passes only a model's own prior DONE answers plus user prompts; PKCE RFC 7636 Appendix B vector, SSE framing, Code Assist wrapped response parsing, thinking filtering and loopback socket handling are covered by substantive unit tests (11/11 passing).",
+    "Cohesive, restrained MaterialGlass visual language: translucent tonal-green glass pills with real highlight/refraction, crisp Google Sans Flex + Plex Mono metadata, synchronized masthead dividers, table-to-key/value adaptation in narrow triptych columns and clean Focus lens layout."
+  ],
+  "verified_checks": [
+    "Ran `am force-stop` then `am start -n app.prism.compare/.MainActivity --es scenario demo_stream`: captured simultaneous live streaming in /tmp/critic3_stream_b.png (ChatGPT 0.8s live, Claude 0.8s live, Gemini 0.7s live with partial outputs and progress bars) and eventual DONE in /tmp/critic3_check.png (`7.2s · 149 tok`, `6.0s · 158 tok`, `4.4s · 142 tok`, no live status remaining).",
+    "Verified Markdown rendering on-device: bold runs, numbered/bulleted lists, italic demo disclaimer and code block text (`# quick sanity check loop...`) rendered in triptych/focus views; Gemini table rendered as compact label/value rows in narrow pane.",
+    "Tapped ChatGPT masthead -> opened FocusedLens showing model + `7.1s · 149 tokens`, Copy, Regenerate, Previous model and Back to all three controls; tapped Back to all three -> returned to triptych DONE statuses (/tmp/critic3_focus.png).",
+    "Global Stop during a live turn via composer Stop-all button: all three lanes immediately became `Stopped` and kept partial text on screen (/tmp/critic3_global_stopped.png).",
+    "Per-lane Stop via Claude masthead Stop icon: statuses observed `['4.7s live', 'Stopped', '4.0s · 125 tok']` — Claude stopped while ChatGPT continued live — with Claude partial paragraph (108 chars) retained (/tmp/critic3_perlane_stopped2.png).",
+    "Retry verified from Focus lens `Regenerate Claude` after stop/completion: status changed to `Sonnet 5.5 · streaming · 4.1s` and then finished at `Sonnet 5.5 · 6.1s · 158 tokens`.",
+    "Launched `--es open connect`: all three providers (ChatGPT, Claude, Gemini) shown as Not connected with Sign in buttons and Use API key instead rows (/tmp/critic3_connect_top.png).",
+    "Expanded Gemini `Use API key instead` and typed a test key: uiautomator reported EditText `password=true` (text hidden) and code uses `PasswordVisualTransformation()` (ProductionShell.kt:1173).",
+    "Toggled Demo mode switch off via `input tap` at switch bounds (937,1699): `prism_prefs.xml` changed to `<boolean name=\"demo_mode\" value=\"false\" />`; after `am force-stop` and relaunch, switch remained unchecked and Connect page shown (persisted).",
+    "Tapped `Sign in with ChatGPT`: Chrome Custom Tab opened real OpenAI page (`Welcome back - OpenAI`, `auth.openai.com` URL bar with lock icon in /tmp/critic3_chatgpt_customtab.png); `dumpsys activity` revealed full intent URL `https://auth.openai.com/oauth/authorize?response_type=code&client_id=app_EMoamEEZ73f0CkXaXp7hrann&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback&...&code_challenge=4jOMK...&code_challenge_method=S256&state=7OSN...`.",
+    "Pressed Back to return to Prism -> OAuthSheet appeared with manual-paste field, Open browser, Complete sign-in, Cancel. Pasted `invalid_test_code_c3_987654` and tapped Complete sign-in -> sheet displayed red `HTTP 401: Could not validate your token. Please try signing in again.` with Cancel and Try again buttons (/tmp/critic3_oauth_error.png); app PID stayed alive.",
+    "Saved a dummy Gemini API key through UI -> `run-as` showed `prism_secure_vault.xml` containing `credential_GEMINI_apikey` as `ivBase64:ctBase64` (no plaintext key anywhere in SharedPreferences); Gemini block became `1 of 3 connected`, `Connected · API key`, last-4 label.",
+    "Tapped `Test connection` for the dummy Gemini key -> app made real network request and showed Snackbar `Gemini test failed: HTTP 400: API key not valid. Please pass a valid API key.` (/tmp/critic3_api_test_error.png). Then tapped Disconnect -> Gemini credentials removed and vault XML became empty `<map />`.",
+    "Verified conversation persistence on disk (`files/chats/*.json` atomic JSON files) and via Settings -> Saved conversations: four chats listed (1, 1, 2, 3 turns); tapping a saved chat after Disconnect restored its prompt, Markdown answers, code block and statuses (/tmp/critic3_history_restored.png).",
+    "Empirically tested global-Stop persistence across process death: started prompt `GLOBALSTOPPROBE98765`, tapped Stop all (`Stopped` x3 on screen), immediately `am force-stop` and searched all `files/chats/*.json` — prompt absent from disk (confirmed persistence bug).",
+    "Read unit result XMLs: CoreLogicTest 7 tests, WireProtocolTest 4 tests, total 11, 0 failures/errors/skips. Read test sources and confirmed they assert real RFC/SSE/wire/socket/transcript behavior, not trivial placeholders."
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/PrismViewModel.kt:356 and :437 (stopAll / turnSupervisor.persistCurrentTurn)",
+      "problem": "Partial answers from Stop all are kept on screen but lost on app/process restart. stopAll() cancels turnSupervisor, so the post-joinAll persistCurrentTurn() call is skipped (CancellationException at joinAll). Verified: stopped prompt GLOBALSTOPPROBE98765 was Stopped on screen yet absent from all files/chats/*.json after immediate force-stop.",
+      "fix": "Persist immediately in stopAll() (capture prompt/lanes and launch persistence in viewModelScope with NonCancellable + Dispatchers.IO, or persist synchronously before cancelling children), and also persist on per-lane stop when no other lanes remain active."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/data/auth/OAuthManager.kt:234 (and LoopbackCallbackServer.kt:117-133)",
+      "problem": "OAuth state verification is bypassed whenever a callback or pasted redirect omits `state` (`if (rawState != null && rawState != flow.state)`). LoopbackCallbackServer also delivers `code` to the channel before checking state, so a missing-state or wrong-state local redirect consumes the flow (wrong state then errors/closes server).",
+      "fix": "Require exact state match for loopback callbacks (and full redirect URLs containing state); only allow state-less bare codes for explicit manual bare-code copy flows. Reject missing/mismatched state before completing the pending flow, and keep listening if an invalid local request arrives."
+    },
+    {
+      "severity": "medium",
+      "where": "MainActivity startup / MaterialGlass first composition (emulator cold launch)",
+      "problem": "Very slow initial cold start and ANR on the constrained Android 14 emulator. First cold start after boot logged `Displayed ... +33s250ms`, `ANR in app.prism.compare` (FocusEvent timed out at 5s, spent 32694ms processing) and RenderThread `Davey! duration=60786ms`, with bytecode verification/GC storms and solid white first screens (also reproduced as multi-second white screen on later force-stop launches, e.g. /tmp/critic3_stream_a.png). Subsequent warm launches displayed in ~4.1s.",
+      "fix": "Ship/generate Baseline Profiles and test a profiled/release build for startup; defer or simplify GlassBackdrop AGSL shader/backdrop capture during the first frame, and render lightweight placeholders before heavy Markdown parsing/composition of all three lanes."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/production/ProductionShell.kt:618 (PaneMasthead) and :757 (LaneAnswer)",
+      "problem": "No Retry affordance in All/triptych view for a stopped lane with partial text: once stopped, the masthead icon becomes Copy and LaneAnswer only renders a Retry button for LaneStatus.ERROR, not LaneStatus.CANCELLED. User must discover and open Focus lens to regenerate a stopped lane.",
+      "fix": "Render a compact `Retry` text action (or keep a secondary retry icon) for CANCELLED lanes in the triptych answer footer/masthead alongside Copy."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/data/auth/OAuthManager.kt:70-71 and app/src/main/java/app/prism/data/auth/LoopbackCallbackServer.kt:78-90",
+      "problem": "Loopback resilience: if port 1455 is occupied, ChatGPT openFlow catches the bind error, sets server=null, yet still sets redirect_uri to 127.0.0.1:1455 (nothing listening) while messaging still implies loopback completion. Also LoopbackCallbackServer handles accepted sockets sequentially on one coroutine with an 8s read timeout, so an idle preconnect/stalled local socket can block subsequent real callback requests for 8s at a time.",
+      "fix": "Fall back to ephemeral port 0 if the OAuth client accepts dynamic ports, or immediately switch/message copy-code manual flow when fixed port bind fails; launch each accepted socket handler in its own coroutine (`scope.launch(Dispatchers.IO) { handleSocket(socket) }`) and close idle preconnects faster."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/core/model/Models.kt:39,47",
+      "problem": "Unverified default Claude model IDs: curated defaults/suggestions include opaque strings `claude-sonnet-5-5` (default) and `claude-haiku-5-5` mapped in UI to `Sonnet 5.5`/`Haiku 5.5`. These are sent verbatim as `model` to Anthropic; without a paid account we could not confirm they are real Anthropic model IDs (Custom ID editing is available if they are stale or environment-specific).",
+      "fix": "Validate curated model defaults against Anthropic's Models API (or authenticated Test connection) and fall back to canonical public model IDs; surface model-list fetch or clear 404 model-not-found remediation in Connections."
+    }
+  ]
+}

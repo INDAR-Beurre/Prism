@@ -1,0 +1,75 @@
+{
+  "lens": "holistic-hands-on-audit",
+  "design": 8.2,
+  "usability": 7.6,
+  "works": 8.0,
+  "slop_level": 2.8,
+  "summary": "Prism is a genuinely functional, thoughtfully designed MaterialGlass triptych app rather than a mockup: real OpenAI HTTP calls (401 verified live), real Google OAuth Custom Tab accepted by accounts.google.com with PKCE S256, Keystore AES-GCM vault verified on disk, per-lane stop preserving partial answers, multiline composer, turn history, and confirmation dialogs all worked in hands-on testing, backed by 12 genuine passing unit tests. Deductions come from unverified full OAuth token exchange (no private user accounts available), reliance on unofficial CLI subscription-backend contracts that can break or face rate limits, noticeable emulator jank/cold-start stalls, and small UX polish bugs (misleading 'Ask all three' hint, raw 401 bodies in narrow columns, half-clipped Regenerate button, non-persisted include switches).",
+  "verified_checks": [
+    "demo_stream scenario live: all 3 lanes streamed concurrently with 'Demo · live' mastheads and wavy progress, then reached DONE labeled 'Demo · sample' with no fake token counts",
+    "Per-lane masthead Stop on Claude: cancelled only Claude ('Stopped' subtitle + inline Stopped / Retry row, partial text preserved) while ChatGPT and Gemini finished streaming",
+    "Bottom segmented lens bar (All / ChatGPT / Claude / Gemini): opened Claude Focus lens with 'Demo · offline sample' subtitle, cursor, Regenerate and 'Next: Gemini'; collapsed back via All and header X",
+    "Multiline composer input via adb (newline with Enter keyevent, ImeAction.Default, maxLines=4) grew cleanly above IME; Send created a new turn, rendered multiline prompt header, and cleared/closed the composer",
+    "Connections opened via --es open connect: 'Use API key instead' expanded with password=true EditText and dot masking; saved dummy API key produced Keystore-vault ciphertext in prism_secure_vault.xml (verified via run-as, no plaintext on disk)",
+    "'Test connection' made a real OpenAI network call and returned a live HTTP 401 ('Incorrect API key provided...') surfaced to the user",
+    "Turning off 'Include in next question' and disabling Demo mode caused Send to refuse, redirect to Connections, and show a snackbar when no enabled provider was usable",
+    "Disconnect showed a confirmation AlertDialog ('Disconnect ChatGPT?') before removing credentials; Cancel preserved credentials",
+    "Real OAuth: tapping 'Sign in with Google' opened OAuthSheet and a Chrome Custom Tab to accounts.google.com showing the real Google 'Sign in to continue to Gemini Code Assist and Gemini CLI' flow; Back returned to the sheet and Back again cancelled/dismissed cleanly",
+    "Settings gear opened ModalBottomSheet fully expanded (skipPartiallyExpanded=true); Demo mode switch toggled and persisted to SharedPreferences; navigationBarsPadding kept content above the gesture bar when scrolled; saved-conversation Delete showed a confirmation AlertDialog",
+    "With Demo mode OFF and bad ChatGPT key, live Send produced real network 401 state in the ChatGPT lane ('Failed' masthead, error text, Retry and Accounts buttons) while unconnected Claude/Gemini showed Offline + Connect without crashing",
+    "Read unit test XMLs: CoreLogicTest (7) + WireProtocolTest (5) = 12 tests, 0 failures, 0 errors, 0 skipped; read both test source files and confirmed real assertions (RFC 7636 vector, real TCP loopback HTTP wrong-state rejection and favicon non-completion, SSE parsers for 3 providers, JWT claim extraction, 1:1 transcript isolation)",
+    "Read ProductionShell.kt, ProductionMarkdown.kt, PrismViewModel.kt, OAuthManager.kt, ProviderClients.kt, KeystoreVault.kt, CredentialStore.kt, Transcript.kt and verified code paths behind tested behavior"
+  ],
+  "strengths": [
+    "Distinctive, cohesive triptych design tailored to comparing 3 answers: aligned 64dp mastheads, independent scrollbars with bottom fade, flat label:value table adaptation for narrow columns, code cards with copy, wavy M3 Expressive indicators, clean dark theme",
+    "Sound security engineering: AES-256-GCM keys with non-exportable Android Keystore master key, PKCE S256 everywhere, strict state verification on loopback and URL pastes, wrong-state loopback requests rejected with HTTP 400 without completing the flow, per-provider token refresh Mutex",
+    "Authentic vendor wire protocols and OAuth parameters: Codex Responses backend headers, Claude Code OAuth system preamble and beta headers, Gemini Code Assist project onboarding, socket cancellation bound to coroutine job completion and active-call tracking per provider",
+    "Honest real-app demo labeling ('Demo · live', 'Demo · sample', 'Demo · offline sample' and inline demo-mode disclaimer in answers) and clear subscription-vs-API billing disclosure on Connections",
+    "Per-provider transcript isolation (models never see competitor answers) is explicitly implemented and unit-tested, plus role-alternation normalization for Anthropic/Gemini",
+    "Genuine unit tests using real sockets and real protocol fixtures rather than tautologies"
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "where": "PrismViewModel.kt / ComposerPill / LaneAnswer (empty lane placeholder)",
+      "problem": "Composer hint logic ('data.demoMode || enabledCount == 3 -> Ask all three') displays 'Ask all three' even when Demo mode is ON but providers are excluded, and also when Demo mode is OFF with only 1 account connected (verified live: hint said 'Ask all three' while only ChatGPT ran and failed with 401 and Claude/Gemini stayed Offline). Also, lanes excluded via 'Include in next question' reset to IDLE with blank text and connected=true so they display 'Ask below to compare.' immediately after the user just asked a question.",
+      "fix": "Compute the placeholder from both enabledProviders and connected/demo-usable targets (e.g. 'Ask selected two' / 'Ask ChatGPT'), and give IDLE-excluded lanes an explicit 'Excluded from this question' state instead of 'Ask below to compare.'"
+    },
+    {
+      "severity": "medium",
+      "where": "ProductionShell.kt LaneAnswer / PrismViewModel friendly() / testConnection snackbar",
+      "problem": "Raw HTTP 401 provider response bodies (long URL, masked key fragment, multi-sentence instructions) are rendered verbatim inside a ~330px-wide red text column, causing 12+ ragged lines of broken URLs ('https://platform.openai.com' split mid-host). Test connection similarly dumps a 5-line black snackbar that covers the Gemini card. Long raw errors are also persisted into saved turns.",
+      "fix": "Show a concise lane-level summary (e.g. 'API key rejected (401). Update your key in Accounts.') with an expandable Details row for the raw provider message, and render test failures inline on the provider card instead of a giant floating snackbar."
+    },
+    {
+      "severity": "medium",
+      "where": "Cold start & frame rendering (ProductionShell.kt, MaterialGlass surfaces, build config)",
+      "problem": "On the emulator, cold am start reported TotalTime=4659ms and showed a blank white window for several seconds; logcat recorded 'Choreographer: Skipped 212 frames' and Davey duration=4380ms with repeated 5MB JIT compiler allocations for the huge CompareProduction composable. Warm gfxinfo windows showed median frame times ~65ms and heavy slow-UI-thread/slow-issue-draw-command counts (partly emulator MaterialGlass shader cost, but also confirmed by multi-second blank first frame and stalled window focus transitions). No baseline-prof.txt found under app/src.",
+      "fix": "Split CompareProduction into smaller independently skippable composables, add a Baseline Profile (baselineprof rules for startup + lens switching), memoize inlineMd AnnotatedString results with remember(block.text), and consider lighter glass effects on lane surfaces or an initial non-blur state."
+    },
+    {
+      "severity": "low",
+      "where": "FocusedLens in ProductionShell.kt",
+      "problem": "With a full-length answer, the Regenerate / Next row is half-clipped at the bottom edge of the scroll viewport on entering Focus lens, with no bottom fade or hint of scrollability (verified in screenshot), making the primary follow-up action look cut off. Also 'Regenerate' remains visible while the lane is still streaming, and the header subtitle stays 'Demo · offline sample' rather than indicating live progress in Focus.",
+      "fix": "Add the same bottom fade treatment as TriptychPane (and extra bottom padding or auto-scroll affordance), hide or replace Regenerate with Stop/cancel context while lane.isActive, and reflect streaming status in the Focus subtitle."
+    },
+    {
+      "severity": "low",
+      "where": "PrismViewModel.setEnabledProvider / ProductionShell settings & OAuthSheet",
+      "problem": "'Include in next question' selection lives only in in-memory _uiState and resets to all three on process restart, which users may not expect after configuring accounts. In OAuthSheet, the Cancel button is below the initial fold (only Back, swipe-to-dismiss, or scrolling reaches it).",
+      "fix": "Persist enabled provider IDs in SharedPreferences (or clearly label the switch as session-only), and keep a compact Cancel/close icon visible in the OAuthSheet header row."
+    },
+    {
+      "severity": "low",
+      "where": "AndroidManifest.xml, app/src/main/java/app/prism/ui/variants/v1..v6, VariantRenderActivity.kt, DemoData.kt",
+      "problem": "Roughly 7,900 lines of unreachable tournament variant screens (v1-v6) plus DemoData and an exported VariantRenderActivity ship inside the release APK. VariantRenderActivity can be launched externally via ADB/intent and renders unlabeled fake connected accounts ('Personal account · ChatGPT Plus') and fake token counts (486/512/341 tok) — those staged renders also appear as screenshots 1/3/4 in the evidence pack. Normal users via MainActivity do not hit this, so impact is packaging hygiene and evaluation-image ambiguity rather than live deception. Also MainActivity only reads 'open' and 'scenario' intent extras in onCreate, ignoring them when the activity is reused via onNewIntent.",
+      "fix": "Move VariantRenderActivity to a debug source set (android:exported=\"false\") and remove or strip unused v1-v6 tournament variants from release builds; label staged DemoData account cards as sample data; handle intent extras in onNewIntent if the scenario hooks are kept."
+    },
+    {
+      "severity": "low",
+      "where": "OAuthManager.kt / ProviderClients.kt OAuth subscription mode",
+      "problem": "Authenticated subscription OAuth end-to-end completion (token exchange, refresh, real model responses for all 3 accounts) could not be exercised without private user accounts. Additionally, subscription mode impersonates CLI clients (chatgpt.com/backend-api/codex/responses with codex_cli_rs originator, Anthropic claude-code system preamble and beta flags, cloudcode-pa Code Assist), which works via official public client IDs but is subject to vendor policy changes, account restrictions, or rate limits outside the app's control.",
+      "fix": "Add integration smoke tests behind a debug-only token-paste hook or mocked HTTPS layer for token refresh and 401 retry, and surface a clear fallback to API-key auth with specific remediation if a vendor rejects subscription tokens (403/plan restrictions)."
+    }
+  ]
+}

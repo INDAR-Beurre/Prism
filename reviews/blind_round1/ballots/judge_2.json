@@ -1,0 +1,23 @@
+{
+  "pick": "D",
+  "why": "D is the only variation where all three full answers sit side-by-side and stream simultaneously in place, with per-column latency/token headers, wavy progress indicators, per-column stop controls, live cursors, and a clear global Stop button. Its thumb-reachable All/ChatGPT/Claude/Gemini tabs and full-width Ask all three composer occupy their own bottom band rather than covering body text (unlike B and C), and they switch cleanly between three-way comparison and single-model focus whereas runner-up E cuts every finished answer off after a few intro lines and crams five ambiguous floating controls into its bottom bar. D's Connect screen also exposes model choices as visible selectable chips rather than truncating dropdowns. Its MaterialGlass execution is cohesive in sage/forest color roles, though it needs stronger liquid-glass refraction on the bottom tab bar and cleaner pill geometry to match the glassier floating controls of A, E, and F.",
+  "scores": [
+    {"label": "A", "design": 7, "usability": 7, "slop_freedom": 8, "overall": 7},
+    {"label": "B", "design": 5, "usability": 4, "slop_freedom": 6, "overall": 4},
+    {"label": "C", "design": 6, "usability": 5, "slop_freedom": 4, "overall": 5},
+    {"label": "D", "design": 7, "usability": 8, "slop_freedom": 7, "overall": 8},
+    {"label": "E", "design": 7, "usability": 7, "slop_freedom": 6, "overall": 7},
+    {"label": "F", "design": 6, "usability": 6, "slop_freedom": 5, "overall": 6}
+  ],
+  "strengths": [
+    "True three-column side-by-side comparison with per-column latency and token counts, plus bottom All/model tabs to jump into full-width single-model reading without losing context.",
+    "Best streaming-state clarity of all candidates: simultaneous live text with cursors in Claude and Gemini columns, per-column wavy progress bars and stop icons, and an unmistakable dark Stop button in the composer.",
+    "Bottom filter tabs and composer sit in a dedicated band below the cards instead of floating over and obscuring answer paragraphs, and the Connect screen uses all-visible model chips with a selected check state instead of truncated dropdowns."
+  ],
+  "flaws": [
+    "Narrow three-column measure causes mid-word line breaks (e.g. 'one-connection-p / er-transfer') and awkward inline-code wrapping; tighten break/hyphenation rules and remove Gemini's card-inside-card table chrome.",
+    "Top-right tune/sliders circle overlaps the prompt card's top-right corner like a badge and gives no explicit Connections label, hurting discoverability of provider sign-in from the comparison screen.",
+    "Connect screen's floating '✦ Sign in with Google' pill sits outside the Gemini card and covers the explanatory footnote text, and uses a generic sparkle icon instead of Google sign-in branding.",
+    "Bottom unselected tabs are squarer rounded rectangles next to a full stadium 'All' pill, and the floating bar/composer look mostly flat mint rather than convincingly refractive liquid glass."
+  ]
+}

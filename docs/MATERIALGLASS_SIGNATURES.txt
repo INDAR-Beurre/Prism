@@ -1,0 +1,227 @@
+=== GlassButtonGroup.kt ===
+object GlassButtonGroupDefaults {
+    /** The split button's seam. */
+    val Gap = GlassSplitButtonDefaults.Gap
+
+    const val TintAlpha = GlassSplitButtonDefaults.TintAlpha
+
+    /** The split button's glass, tuned for these heights. */
+    val Appearance: GlassAppearance = GlassSplitButtonDefaults.Appearance
+
+    /** The split button's glass for [size]. */
+    fun appearance(size: GlassButtonSize): GlassAppearance = GlassSplitButtonDefaults.appearance(size)
+
+    /** The split button's leading padding, on both sides of each label. */
+    fun contentPadding(size: GlassButtonSize) = PaddingValues(horizontal = size.leadingStartPadding)
+
+    /**
+     * The rest of the components' rule: primaryContainer at rest, primary for
+     * the selected one, like the split button's checked side.
+     */
+    @Composable
+    fun primaryColors() = with(MaterialTheme.colorScheme) {
+fun GlassScope.GlassButtonGroup(
+    checked: List<Boolean>,
+    onCheckedChange: (index: Int, checked: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    size: GlassButtonSize = GlassButtonSize.Medium,
+    role: Role = Role.Checkbox,
+    colors: GlassButtonGroupColors = GlassButtonGroupDefaults.primaryColors(),
+    appearance: GlassAppearance = GlassButtonGroupDefaults.appearance(size),
+    gap: Dp = GlassButtonGroupDefaults.Gap,
+    tintAlpha: Float = GlassButtonGroupDefaults.TintAlpha,
+    checkedStiffness: Float = Spring.StiffnessMediumLow,
+    contentPadding: PaddingValues = GlassButtonGroupDefaults.contentPadding(size),
+    item: @Composable RowScope.(index: Int) -> Unit,
+) {
+=== GlassIconButton.kt ===
+enum class GlassIconButtonWidth { Narrow, Default, Wide }
+
+/** M3's icon button container widths, by size and [GlassIconButtonWidth]. */
+fun GlassButtonSize.iconButtonWidth(width: GlassIconButtonWidth): Dp = when (width) {
+fun GlassScope.GlassIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: GlassButtonSize = GlassButtonSize.Medium,
+    width: GlassIconButtonWidth = GlassIconButtonWidth.Default,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    tintAlpha: Float = GlassSplitButtonDefaults.TintAlpha,
+    appearance: GlassAppearance = GlassSplitButtonDefaults.appearance(size),
+    content: @Composable () -> Unit,
+) {
+=== GlassSplitButton.kt ===
+enum class GlassButtonSize(
+    val height: Dp,
+    val leadingStartPadding: Dp,
+    val leadingEndPadding: Dp,
+    val trailingPadding: Dp,
+    val leadingIconSize: Dp,
+    val trailingIconSize: Dp,
+    val iconLabelSpacing: Dp,
+    val innerCorner: Dp,
+) {
+object GlassSplitButtonDefaults {
+    /**
+     * Twice M3's 2dp (`BetweenSpace`): still tight enough to read as one
+     * split control, wide enough that the seam reads as a gap in the glass
+     * rather than a crease.
+     */
+    val Gap = 4.dp
+
+    /**
+     * The other side's spring. Calmer than the media controls' and FAB
+     * menu's (60 / 0.45): it still lags the press a little, so the seam
+     * squeezes before it gives way, but it doesn't bounce back past its size.
+     */
+    val ShoveStiffness = 150f
+    const val ShoveDamping = 0.9f
+
+    /**
+     * The split button's springs come from M3's standard motion scheme, not
+     * the expressive one the theme uses: same timing, almost no overshoot.
+     * It's a settled control that stays split, so it shouldn't wobble.
+     */
+    val MotionScheme: androidx.compose.material3.MotionScheme = androidx.compose.material3.MotionScheme.standard()
+
+    /** How the trailing side's corners, tint and icon move into and out of checked. */
+    const val CheckedDamping = 0.9f
+
+    const val TintAlpha = 0.75f
+
+    /**
+     * How strongly the content color lays over the trailing container while
+     * checked, like an M3 state layer. That's what the docs' selected
+     * variants show: filled gets lighter, elevated and outlined a little
+     * darker.
+     */
+    const val CheckedStateLayerAlpha = 0.12f
+
+    /**
+     * Gentler than the other components' glass. The default 20dp bevel was
+     * tuned on the 96dp media buttons; on a 56dp button it eats much of the
+     * shape and creases hard at the 4dp inner corners. This keeps about the
+     * media controls' bevel-to-height ratio, with a lower, softer extrusion
+     * and less aberration.
+     */
+    val Appearance = GlassAppearance(
+        bevelWidth = 12.dp,
+        extrusion = 4.dp,
+        strength = 80f,
+        aberration = 16f,
+        blurRadius = 2.dp,
+    )
+
+    /**
+     * [Appearance] with the bevel and extrusion sized for [size]'s height
+     * ([sizedFor]): cut down below Medium, where 12dp would be nearly a third
+     * of a Small button and wider than its 6dp inner corners, creasing into
+     * hard lines; grown above it, where 12dp looks flat on a 96dp button.
+     */
+    fun appearance(size: GlassButtonSize): GlassAppearance = Appearance.sizedFor(size.height)
+
+    /** Barely any overshoot either way. */
+fun GlassScope.GlassSplitButton(
+    onLeadingClick: () -> Unit,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    size: GlassButtonSize = GlassButtonSize.Medium,
+    colors: GlassSplitButtonColors = GlassSplitButtonDefaults.primaryColors(),
+    border: BorderStroke? = null,
+    appearance: GlassAppearance = GlassSplitButtonDefaults.appearance(size),
+    gap: Dp = GlassSplitButtonDefaults.Gap,
+    tintAlpha: Float = GlassSplitButtonDefaults.TintAlpha,
+    checkedStiffness: Float = Spring.StiffnessMediumLow,
+    leadingContentPadding: PaddingValues = GlassSplitButtonDefaults.leadingContentPadding(size),
+    trailingContentPadding: PaddingValues = GlassSplitButtonDefaults.trailingContentPadding(size),
+    trailingContentDescription: String? = "More options",
+    trailingStateDescription: (checked: Boolean) -> String = { if (it) "Expanded" else "Collapsed" },
+    trailingContent: @Composable RowScope.(progress: () -> Float) -> Unit = GlassSplitButtonDefaults.chevron(size),
+    collapse: () -> Float = { 0f },
+    leadingContent: @Composable RowScope.() -> Unit,
+) {
+=== GlassFloatingToolbar.kt ===
+object GlassFloatingToolbarDefaults {
+    // M3 FloatingToolbar metrics. Internal to material3, hence the copies.
+
+    /**
+     * The component's minimum height: a medium FAB's, so the pill sits
+     * centered in it. A bigger FAB makes it taller.
+     */
+    val ContainerHeight = 80.dp
+    val PillHeight = FloatingToolbarDefaults.ContainerSize
+    val PillContentPadding = 4.dp
+
+    /**
+     * A [GlassToolbarItem]'s height, and so its selection pill's: the pill's
+     * height less its content padding top and bottom, so the selection sits
+     * concentric in it, close to the glass's edge.
+     */
+    val ItemHeight = 56.dp
+
+    /**
+     * The selected item is wider, so its pill is roomy, and the rest are
+     * narrower, drawing their icons closer together. With one selected the
+     * row's width is the same whichever it is.
+     */
+    val ItemWidth = 48.dp
+    val SelectedItemWidth = 72.dp
+
+    /**
+     * Items widening and narrowing as the selection moves. All on the same
+     * spring, so one grows exactly as much as another shrinks.
+     */
+    val ItemWidthSpec: AnimationSpec<Dp> = spring(dampingRatio = 0.8f, stiffness = 380f)
+
+    /**
+     * The selection pill's slide. The edge leading the way is on the stiffer
+     * spring and the trailing edge catches up on the softer one, so the pill
+     * stretches toward where it's going and settles back, like iOS's.
+     */
+    val SelectionLeadingSpec: AnimationSpec<Float> = spring(dampingRatio = 0.7f, stiffness = 700f)
+    val SelectionTrailingSpec: AnimationSpec<Float> = spring(dampingRatio = 0.8f, stiffness = 300f)
+
+    /** Pill to FAB. */
+    val FabGap = 8.dp
+
+    /** The pill giving way to a FAB press: softer and bouncier than the press. */
+    val ShoveStiffness = 60f
+    const val ShoveDamping = 0.45f
+
+    /**
+     * How far the FAB reaches to blob with the pill, at the midpoint of its
+     * trip. 0 at both ends, so the two are separate shapes at rest. Same as
+     * the media controls and the FAB menu.
+     */
+    val TravelMergeRadius = 60.dp
+
+    /** The fraction of the tuck the FAB slides at full size before it shrinks away. */
+    const val ShrinkDelay = 0.35f
+
+    /** The fraction of the tuck over which the FAB's icon fades out, before any blobbing. */
+    const val ContentFadeEnd = 0.2f
+
+fun GlassScope.GlassHorizontalFloatingToolbar(
+    showFab: Boolean,
+    onFabClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    colors: FloatingToolbarColors = GlassFloatingToolbarDefaults.colors(),
+    fabSize: GlassFabSize = GlassFabSize.Baseline,
+    appearance: GlassAppearance = GlassFloatingToolbarDefaults.appearance(fabSize),
+    tintAlpha: Float = GlassFloatingToolbarDefaults.TintAlpha,
+    travelMergeRadius: Dp = GlassFloatingToolbarDefaults.TravelMergeRadius,
+    expansionStiffness: Float = GlassFloatingToolbarDefaults.ExpansionStiffness,
+    recenter: Boolean = true,
+    fabIcon: @Composable () -> Unit = GlassFloatingToolbarDefaults.FabIcon,
+    content: @Composable RowScope.() -> Unit,
+) {
+fun GlassToolbarItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectedContainerColor: Color = MaterialTheme.colorScheme.primary,
+    selectedContentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    contentColor: Color = LocalContentColor.current,
+    content: @Composable () -> Unit,
+) {

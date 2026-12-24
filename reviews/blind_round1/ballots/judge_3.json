@@ -1,0 +1,21 @@
+{
+  "pick": "C",
+  "why": "C is the only variation that treats three-way comparison as the default state, placing ChatGPT, Claude, and Gemini side by side with aligned model, timing, and token headers, whereas runner-up E defaults to a one-at-a-time pager and requires tab switches or tapping 'Compare all' to compare. C's streaming feedback is also clearer at a glance, combining per-column wave bars, live text cursors, small per-column stop squares, and a prominent composer stop button, while E reduces off-screen streaming to tiny wave marks in tabs and renders only a small square inside its input field. C's bottom chrome is more disciplined than E's bottom-right pileup where the floating composer, a circular copy button, and an underlying code-block copy bar collide, and C avoids A's redundant two-tier stack of glass selector pills. On Connect, C's model chips wrap cleanly onto two rows with clear selected states instead of B's horizontally clipped chip rows, though C still needs to anchor Gemini's sign-in button inside its card rather than floating it over the footnote.",
+  "scores": [
+    {"label": "A", "design": 6, "usability": 5, "slop_freedom": 5, "overall": 5},
+    {"label": "B", "design": 6, "usability": 6, "slop_freedom": 6, "overall": 6},
+    {"label": "C", "design": 7, "usability": 8, "slop_freedom": 8, "overall": 8},
+    {"label": "D", "design": 6, "usability": 5, "slop_freedom": 6, "overall": 5},
+    {"label": "E", "design": 7, "usability": 7, "slop_freedom": 6, "overall": 7},
+    {"label": "F", "design": 6, "usability": 4, "slop_freedom": 6, "overall": 5}
+  ],
+  "strengths": [
+    "Default three-column side-by-side layout keeps all three answers visible simultaneously with aligned headers showing provider icon, name, elapsed time, and token count.",
+    "Best streaming state legibility of the set: wavy progress bars and inline cursors appear directly inside actively streaming columns, paired with a clear composer-level stop button.",
+    "Restrained single-row model filter and one liquid-glass composer avoid redundant stacked control rows, and Connect model chips wrap cleanly with unmistakable dark-green selected states."
+  ],
+  "flaws": [
+    "Narrow three-across columns cause awkward mid-word and mid-command line breaks (such as 'one-connection-p/er-transfer' and split inline code), and the 'All' filter pill does not match the shape or sizing of the adjacent ChatGPT/Claude/Gemini buttons; widen focused reading options, tune line-breaking, and unify the filter into one consistent segmented control.",
+    "On Connect, the floating bottom 'Sign in with Google' glass button is detached from the Gemini card and covers the explanatory footnote text; move that CTA inside the Gemini card, enlarge the tiny per-column header stop squares to accessible touch targets, and reduce the busy polka-dot background behind translucent surfaces."
+  ]
+}
