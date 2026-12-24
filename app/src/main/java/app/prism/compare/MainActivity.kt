@@ -42,7 +42,8 @@ import app.prism.core.model.LaneStatus
 import app.prism.core.model.LaneUi
 import app.prism.core.model.ProviderId
 import app.prism.data.TtsController
-import app.prism.ui.variants.r2_1.VariantR21
+import app.prism.ui.final.FinalShell
+import app.prism.ui.final.LocalReduceMotion
 import app.prism.ui.sheets.AppSettingsSheet
 import app.prism.ui.sheets.OAuthSheet
 import app.prism.ui.theme.PrismTheme
@@ -69,7 +70,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         intentState.value = intent
         enableEdgeToEdge()
-        AppShell.winningEntry = VariantR21
+        AppShell.winningEntry = FinalShell
 
         setContent {
             val vm: PrismViewModel = viewModel()
@@ -190,12 +191,18 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
 
+            val reduceMotion = remember(context) {
+                runCatching {
+                    android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+                }.getOrDefault(false)
+            }
             PrismTheme(
                 darkTheme = dark,
                 seedIndex = state.theme.seedIndex,
                 useWallpaper = state.theme.useWallpaper,
                 paletteStyle = state.theme.paletteStyle(),
             ) {
+              androidx.compose.runtime.CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
                 BackHandler(enabled = state.oauth != null) { vm.cancelOAuth() }
                 BackHandler(enabled = state.oauth == null && state.page == VariantPage.Connect) {
                     vm.setPage(VariantPage.Compare)
@@ -347,6 +354,7 @@ class MainActivity : ComponentActivity() {
                         onCancel = { vm.cancelOAuth() },
                     )
                 }
+              }
             }
         }
     }

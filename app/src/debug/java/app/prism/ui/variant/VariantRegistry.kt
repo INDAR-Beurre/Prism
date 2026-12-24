@@ -9,6 +9,6 @@ object VariantSlots {
         "D" to app.prism.ui.variants.r2_4.VariantR24,
         "E" to app.prism.ui.variants.r2_5.VariantR25,
         "F" to app.prism.ui.variants.r2_6.VariantR26,
-        "W" to app.prism.ui.production.ProductionShellV2,
+        "W" to app.prism.ui.final.FinalShell,
     )
 }

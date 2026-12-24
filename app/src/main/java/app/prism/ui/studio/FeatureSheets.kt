@@ -146,8 +146,8 @@ fun JudgeSheet(features: FeatureUiState, data: VariantData, callbacks: VariantCa
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SheetHeader(
-                title = "Judge & synthesize",
-                subtitle = if (judge.isDemo) "Demo judge · offline sample" else "Impartial blind scoring of A / B / C + best combined answer",
+                title = "Judge",
+                subtitle = if (judge.isDemo) "Demo" else "Scores A/B/C + combined answer",
                 onClose = fx.onCloseJudge,
             )
             if (usable.isNotEmpty()) {
@@ -204,7 +204,7 @@ fun JudgeSheet(features: FeatureUiState, data: VariantData, callbacks: VariantCa
                 )
             } else if (!judge.running) {
                 Text(
-                    "The judge scores anonymous responses A, B, C on accuracy, usefulness, and clarity, then writes one synthesized best answer.",
+                    "Blind scores for A, B, C plus one combined answer.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
@@ -224,7 +224,7 @@ fun InsightsSheet(lanes: List<app.prism.core.model.LaneUi>, blindMode: Boolean, 
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetHeader(title = "Answer insights", subtitle = "Deterministic term analysis on device — not a semantic claim check", onClose = fx.onToggleInsights)
+            SheetHeader(title = "Insights", subtitle = "Shared and distinctive terms", onClose = fx.onToggleInsights)
             InsightsStrip(lanes = lanes, blindMode = blindMode, labels = labels, modifier = Modifier.fillMaxWidth())
         }
     }
@@ -244,7 +244,7 @@ fun TemplatesSheet(templates: List<app.prism.core.features.PromptTemplate>, fx: 
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SheetHeader(title = "Prompt templates", subtitle = "Tap to drop a structured prompt into the composer", onClose = fx.onToggleTemplates)
+            SheetHeader(title = "Templates", onClose = fx.onToggleTemplates)
             templates.forEach { t ->
                 Surface(color = scheme.surfaceContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { fx.onUseTemplate(t.id) }) {
                     Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +294,7 @@ fun HistorySheet(history: List<ChatSummary>, allHistory: List<ChatSummary>, curr
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SheetHeader(title = "Saved conversations", subtitle = "Search, pin, rename, or reopen past comparisons", onClose = fx.onToggleHistory)
+            SheetHeader(title = "History", onClose = fx.onToggleHistory)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = features.historyQuery,
@@ -381,7 +381,7 @@ fun EditPromptSheet(initialPrompt: String, contextMemory: Boolean, fx: FeatureCa
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetHeader(title = "Edit prompt & fork", subtitle = "Rewrite the question and start a fresh branch from here", onClose = fx.onToggleEditPrompt)
+            SheetHeader(title = "Edit prompt", onClose = fx.onToggleEditPrompt)
             OutlinedTextField(
                 value = edited,
                 onValueChange = { edited = it },

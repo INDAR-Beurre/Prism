@@ -231,7 +231,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     fun setDemoMode(enabled: Boolean) {
         prefs.edit().putBoolean("demo_mode", enabled).apply()
         _uiState.update { it.copy(demoMode = enabled) }
-        emitEvent(if (enabled) "Demo mode on — unconnected models stream labeled offline samples" else "Demo mode off — only connected accounts will answer")
+        emitEvent(if (enabled) "Demo mode on" else "Demo mode off")
     }
 
     fun setSystemPrompt(prompt: String) { _uiState.update { it.copy(systemPrompt = prompt) } }
