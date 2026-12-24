@@ -1,0 +1,22 @@
+{
+  "pick": "F",
+  "why": "F beats runner-up E by pairing equally weighted three-up cards with per-answer glass copy controls, a coherent single-container All segmented control, and prominent circular per-model stop buttons instead of E's tiny dark squares and mixed-shape filter buttons. Its compact collapsible prompt card leaves substantially more room for answers than A's oversized prompt container without repeating D's redundant status pills above the column headers. During streaming, live timers, header progress tracks, cursors, and both per-model and composer-level stop actions make each model's state unmistakable. The floating glass top bar, restrained Material You green roles, and clearly structured model chips give it the most production-ready balance of MaterialGlass character and three-way comparison utility.",
+  "scores": [
+    {"label": "A", "design": 7, "usability": 6, "slop_freedom": 7, "overall": 6},
+    {"label": "B", "design": 6, "usability": 5, "slop_freedom": 5, "overall": 5},
+    {"label": "C", "design": 5, "usability": 4, "slop_freedom": 4, "overall": 4},
+    {"label": "D", "design": 7, "usability": 7, "slop_freedom": 6, "overall": 7},
+    {"label": "E", "design": 8, "usability": 7, "slop_freedom": 8, "overall": 7},
+    {"label": "F", "design": 8, "usability": 8, "slop_freedom": 8, "overall": 8}
+  ],
+  "strengths": [
+    "Equal-height, aligned three-answer cards keep all three providers visible together and give each a dedicated glass copy button plus timing/token metadata.",
+    "Streaming state is exceptionally legible: per-model live timers, progress tracks, text cursors, prominent circular stop buttons, and a global composer stop state.",
+    "The compact collapsible prompt card and continuous All segmented bar preserve vertical space for answer reading while keeping provider and tone controls within thumb reach."
+  ],
+  "flaws": [
+    "The narrow three-up columns truncate token counts and fade out the bottom-most line against thick grey scrollbars; reserve bottom fade padding and soften the scrollbar treatment.",
+    "The top bar subtitle still says '3 models ready' while two models are actively streaming; bind it to aggregate run state.",
+    "On Connections, Disconnect wraps onto a lonely extra row and the floating Done button covers the bottom of the Claude card while Gemini is entirely below the fold; add bottom content insets and surface the unconnected provider first."
+  ]
+}

@@ -1,8 +1,17 @@
 package app.prism
 
 import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.prism.core.features.BlindLabeler
+import app.prism.core.features.JudgePromptBuilder
+import app.prism.core.features.PromptPresets
+import app.prism.core.features.PromptTemplate
+import app.prism.core.features.PromptTemplates
+import app.prism.core.features.ProviderUsage
+import app.prism.core.features.SearchHighlighter
 import app.prism.core.model.AuthMethod
 import app.prism.core.model.LaneStatus
 import app.prism.core.model.LaneUi
@@ -21,7 +30,12 @@ import app.prism.data.store.ConversationStore
 import app.prism.data.store.PersistedChat
 import app.prism.data.store.PersistedLane
 import app.prism.data.store.PersistedTurn
+import app.prism.ui.variant.FeatureUiState
+import app.prism.ui.variant.ImageAttachmentUi
+import app.prism.ui.variant.JudgeUiState
 import app.prism.ui.variant.VariantPage
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.materialkolor.PaletteStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,8 +52,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 enum class OAuthPhase { WAITING, EXCHANGING, ERROR }
@@ -60,7 +76,7 @@ data class TurnRecord(
 )
 
 data class ThemeConfig(
-    val darkModePref: Int = 0, // 0 system, 1 light, 2 dark
+    val darkModePref: Int = 0,
     val seedIndex: Int = 1,
     val useWallpaper: Boolean = false,
     val styleIndex: Int = 0,
@@ -84,6 +100,9 @@ data class PrismUiState(
     val chatId: String? = null,
     val theme: ThemeConfig = ThemeConfig(),
     val testingProvider: ProviderId? = null,
+    val features: FeatureUiState = FeatureUiState(),
+    val templates: List<PromptTemplate> = PromptTemplates.curated,
+    val selectedTurnId: String = "",
 )
 
 class PrismViewModel(app: Application) : AndroidViewModel(app) {
@@ -93,6 +112,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     private val networkClients = NetworkProviderClients(credentialStore, oauthManager)
     private val demoClient = DemoStreamClient()
     private val chatStore = ConversationStore(app)
+    private val gson = Gson()
 
     private val _uiState = MutableStateFlow(loadLightInitialState())
     val uiState: StateFlow<PrismUiState> = _uiState.asStateFlow()
@@ -103,51 +123,83 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     private val _customTabUrls = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val customTabUrls: SharedFlow<String> = _customTabUrls.asSharedFlow()
 
+    /** One-shot UI intents handled by MainActivity (share sheet, export file, photo picker, voice). */
+    private val _uiCommands = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val uiCommands: SharedFlow<String> = _uiCommands.asSharedFlow()
+
     private val laneJobs = mutableMapOf<ProviderId, Job>()
     private var turnSupervisor: Job? = null
+    private var judgeJob: Job? = null
+    private val rewriteJobs = mutableMapOf<ProviderId, Job>()
     private var activeTurnId: String = ""
     private var turnToken: String = UUID.randomUUID().toString()
     private var oauthJob: Job? = null
     private var manualChannel: Channel<String>? = null
+    private val imageBase64 = mutableMapOf<String, String>()
 
     init {
-        // Load Keystore-encrypted credentials and disk chat summaries off the main thread
-        // so cold startup never blocks on TEE decryption or file IO.
         viewModelScope.launch(Dispatchers.IO) {
             val conns = credentialStore.allConnections()
             val hist = chatStore.listSummaries()
             val demo = prefs.getBoolean("demo_mode", false)
             val savedEnabled = prefs.getStringSet("enabled_providers", null)?.mapNotNull { runCatching { ProviderId.valueOf(it) }.getOrNull() }?.toSet()
+            val usage = loadUsage()
+            val templates = PromptTemplates.merge(PromptTemplates.curated, prefs.getString("custom_templates_json", null))
+            val fx = FeatureUiState(
+                blindMode = prefs.getBoolean("blind_mode", false),
+                promptPreset = prefs.getString("prompt_preset", "balanced") ?: "balanced",
+                fontScaleIndex = prefs.getInt("font_scale_index", 1),
+                contextMemory = prefs.getBoolean("context_memory", true),
+                syncScroll = prefs.getBoolean("sync_scroll", false),
+                hapticsEnabled = prefs.getBoolean("haptics_enabled", true),
+                usageStats = usage,
+                draft = prefs.getString("draft_text", "") ?: "",
+            )
             val latestChat = hist.firstOrNull()?.let { summary -> runCatching { chatStore.load(summary.id) }.getOrNull() }
             _uiState.update { s ->
                 if (s.prompt.isNotBlank() || s.streaming) {
-                    s.copy(connections = conns, history = hist, demoMode = demo)
+                    s.copy(connections = conns, history = hist, demoMode = demo, enabledProviders = savedEnabled ?: s.enabledProviders, features = s.features.copy(usageStats = usage), templates = templates)
                 } else if (latestChat != null && latestChat.turns.isNotEmpty()) {
                     val last = latestChat.turns.last()
                     activeTurnId = last.id
+                    val restored = last.lanes.map { l -> l.toUi() }
                     s.copy(
-                        connections = conns,
-                        history = hist,
-                        demoMode = demo,
+                        connections = conns, history = hist, demoMode = demo,
                         enabledProviders = savedEnabled ?: s.enabledProviders,
-                        chatId = latestChat.id,
-                        conversationTitle = latestChat.title,
+                        features = fx.copy(
+                            usageStats = usage,
+                            blindLabels = BlindLabeler.assign(last.id.hashCode().toLong()),
+                            searchCounts = computeSearchCounts(restored, fx.searchQuery),
+                        ),
+                        templates = templates,
+                        chatId = latestChat.id, conversationTitle = latestChat.title,
                         turns = latestChat.turns.dropLast(1).map { t -> t.toRecord() },
-                        prompt = last.prompt,
-                        lanes = last.lanes.map { l -> l.toUi() },
-                        page = VariantPage.Compare,
+                        prompt = last.prompt, lanes = restored, page = VariantPage.Compare,
                     )
                 } else {
                     s.copy(
-                        connections = conns,
-                        history = hist,
-                        demoMode = demo,
+                        connections = conns, history = hist, demoMode = demo,
                         enabledProviders = savedEnabled ?: s.enabledProviders,
+                        features = fx.copy(usageStats = usage),
+                        templates = templates,
                         page = if (conns.none { it.isConnected } && !demo) VariantPage.Connect else s.page,
                     )
                 }
             }
         }
+    }
+
+    private fun loadUsage(): Map<ProviderId, ProviderUsage> {
+        val json = prefs.getString("usage_stats_json", null) ?: return emptyMap()
+        return try {
+            val type = object : TypeToken<Map<String, ProviderUsage>>() {}.type
+            val raw: Map<String, ProviderUsage>? = gson.fromJson(json, type)
+            raw?.mapNotNull { (k, v) -> runCatching { ProviderId.valueOf(k) to v }.getOrNull() }?.toMap() ?: emptyMap()
+        } catch (_: Exception) { emptyMap() }
+    }
+
+    private fun saveUsage(stats: Map<ProviderId, ProviderUsage>) {
+        prefs.edit().putString("usage_stats_json", gson.toJson(stats.mapKeys { it.key.name })).apply()
     }
 
     private fun loadLightInitialState(): PrismUiState = PrismUiState(
@@ -166,9 +218,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setPage(page: VariantPage) {
-        _uiState.update { it.copy(page = page) }
-    }
+    fun setPage(page: VariantPage) { _uiState.update { it.copy(page = page) } }
 
     fun setEnabledProvider(provider: ProviderId, enabled: Boolean) {
         _uiState.update { s ->
@@ -184,9 +234,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         emitEvent(if (enabled) "Demo mode on — unconnected models stream labeled offline samples" else "Demo mode off — only connected accounts will answer")
     }
 
-    fun setSystemPrompt(prompt: String) {
-        _uiState.update { it.copy(systemPrompt = prompt) }
-    }
+    fun setSystemPrompt(prompt: String) { _uiState.update { it.copy(systemPrompt = prompt) } }
 
     fun updateTheme(theme: ThemeConfig) {
         prefs.edit()
@@ -212,10 +260,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveApiKey(provider: ProviderId, key: String) {
         val trimmed = key.trim()
-        if (trimmed.length < 10) {
-            emitEvent("That key looks too short. Paste the full API key.")
-            return
-        }
+        if (trimmed.length < 10) { emitEvent("That key looks too short. Paste the full API key."); return }
         credentialStore.saveApiKey(provider, trimmed)
         refreshConnections()
         emitEvent("Saved ${provider.displayName} API key in Android Keystore vault")
@@ -227,7 +272,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
             _uiState.update { it.copy(testingProvider = provider) }
             try {
                 val model = credentialStore.modelId(provider)
-                val reply = networkClients.testConnection(provider, model)
+                networkClients.testConnection(provider, model)
                 emitEvent("${provider.displayName} verified on $model")
             } catch (e: Exception) {
                 emitEvent("${provider.displayName} test failed: ${conciseReason(e.message ?: "error")}")
@@ -237,95 +282,60 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /* ----------------------- OAuth ----------------------- */
+
     fun startOAuth(provider: ProviderId, copyCodeOnly: Boolean = false) {
         cancelOAuth()
         val manual = Channel<String>(Channel.BUFFERED)
         manualChannel = manual
-        val flow = try {
-            oauthManager.openFlow(provider, copyCodeOnly, viewModelScope)
-        } catch (e: Exception) {
-            emitEvent("Couldn't start sign-in: ${e.message}")
-            return
+        val flow = try { oauthManager.openFlow(provider, copyCodeOnly, viewModelScope) } catch (e: Exception) {
+            emitEvent("Couldn't start sign-in: ${e.message}"); return
         }
         val message = when {
             provider == ProviderId.CHATGPT && flow.server == null ->
                 "Local callback port 1455 is busy on this device. Sign in in your browser, then paste the final address-bar URL (http://127.0.0.1:1455/auth/callback?...) below."
-            flow.useCopyCodeRedirect ->
-                "Sign in in your browser, then paste the code shown on the confirmation page below."
-            else ->
-                "Complete sign-in in the browser tab — this window closes automatically when it returns. You can also paste the final redirect URL or code here."
+            flow.useCopyCodeRedirect -> "Sign in in your browser, then paste the code shown on the confirmation page below."
+            else -> "Complete sign-in in the browser tab — this window closes automatically when it returns. You can also paste the final redirect URL or code here."
         }
-        _uiState.update {
-            it.copy(
-                oauth = OAuthUiState(
-                    provider = provider,
-                    authUrl = flow.authUrl,
-                    copyCodeOnly = flow.useCopyCodeRedirect,
-                    phase = OAuthPhase.WAITING,
-                    message = message,
-                ),
-            )
-        }
+        _uiState.update { it.copy(oauth = OAuthUiState(provider, flow.authUrl, flow.useCopyCodeRedirect, OAuthPhase.WAITING, message)) }
         oauthJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 delay(120)
                 _customTabUrls.emit(flow.authUrl)
                 val updatedToken = oauthManager.awaitAndExchange(flow, manual)
-                _uiState.update { s ->
-                    s.copy(oauth = s.oauth?.copy(phase = OAuthPhase.EXCHANGING, message = "Verifying account…"))
-                }
+                _uiState.update { s -> s.copy(oauth = s.oauth?.copy(phase = OAuthPhase.EXCHANGING, message = "Verifying account…")) }
                 if (provider == ProviderId.GEMINI && updatedToken.projectId.isBlank()) {
                     runCatching { oauthManager.ensureCodeAssistProject(updatedToken.accessToken) }
-                        .onSuccess { pid ->
-                            if (pid.isNotBlank()) credentialStore.saveOAuth(provider, updatedToken.copy(projectId = pid))
-                        }
+                        .onSuccess { pid -> if (pid.isNotBlank()) credentialStore.saveOAuth(provider, updatedToken.copy(projectId = pid)) }
                 }
                 credentialStore.setPreferredAuth(provider, AuthMethod.OAUTH_SUBSCRIPTION)
                 val conns = credentialStore.allConnections()
                 _uiState.update { s -> s.copy(connections = conns, oauth = null) }
                 emitEvent("Connected ${provider.displayName}")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update { s ->
-                    s.copy(
-                        oauth = s.oauth?.copy(
-                            phase = OAuthPhase.ERROR,
-                            message = e.message ?: "Sign-in failed. Try again or paste the code manually.",
-                        ),
-                    )
-                }
-            } finally {
-                flow.close()
-            }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _uiState.update { s -> s.copy(oauth = s.oauth?.copy(phase = OAuthPhase.ERROR, message = e.message ?: "Sign-in failed. Try again or paste the code manually.")) }
+            } finally { flow.close() }
         }
     }
 
     fun submitManualOAuthCode(input: String) {
         val ch = manualChannel
-        if (ch == null) {
-            emitEvent("Start sign-in first, then paste the code.")
-            return
-        }
-        val sent = ch.trySend(input)
-        if (!sent.isSuccess) {
-            emitEvent("This sign-in attempt already finished. Tap Try again to start a new one.")
-        }
+        if (ch == null) { emitEvent("Start sign-in first, then paste the code."); return }
+        if (!ch.trySend(input).isSuccess) emitEvent("This sign-in attempt already finished. Tap Try again to start a new one.")
     }
 
-    fun switchOAuthToCopyCode(provider: ProviderId) {
-        startOAuth(provider, copyCodeOnly = true)
-    }
+    fun switchOAuthToCopyCode(provider: ProviderId) { startOAuth(provider, copyCodeOnly = true) }
 
     fun cancelOAuth() {
-        oauthJob?.cancel()
-        oauthJob = null
-        manualChannel?.close()
-        manualChannel = null
+        oauthJob?.cancel(); oauthJob = null
+        manualChannel?.close(); manualChannel = null
         _uiState.update { it.copy(oauth = null) }
     }
 
-    fun send(text: String) {
+    /* ----------------------- Core send / stream ----------------------- */
+
+    fun send(text: String, useMemory: Boolean = _uiState.value.features.contextMemory) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || _uiState.value.streaming) return
         val targets = ProviderId.entries.filter { it in _uiState.value.enabledProviders }
@@ -336,23 +346,22 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
-        // Cancel and clear ALL previous lane jobs (including retries) before starting a new generation.
         cancelAllLaneJobs()
+        val imagesSnapshot = _uiState.value.features.attachedImages.mapNotNull { img -> imageBase64[img.id] }
 
         val priorTurns = _uiState.value.turns.toMutableList()
         if (_uiState.value.prompt.isNotBlank() && _uiState.value.lanes.any { it.text.isNotBlank() }) {
             priorTurns += TurnRecord(
                 id = activeTurnId.ifBlank { UUID.randomUUID().toString() },
                 prompt = _uiState.value.prompt,
-                lanes = _uiState.value.lanes.map { l ->
-                    if (l.isActive) l.copy(status = LaneStatus.CANCELLED) else l
-                },
+                lanes = _uiState.value.lanes.map { l -> if (l.isActive) l.copy(status = LaneStatus.CANCELLED) else l },
             )
         }
         val newTurnId = UUID.randomUUID().toString()
         activeTurnId = newTurnId
         val newToken = UUID.randomUUID().toString()
         turnToken = newToken
+        val blindLabels = BlindLabeler.assign(newTurnId.hashCode().toLong())
 
         val initialLanes = ProviderId.entries.map { p ->
             LaneUi(
@@ -367,18 +376,33 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        _uiState.update {
-            it.copy(
+        prefs.edit().remove("draft_text").apply()
+        _uiState.update { s ->
+            s.copy(
                 page = VariantPage.Compare,
                 prompt = trimmed,
                 lanes = initialLanes,
                 turns = priorTurns,
                 streaming = true,
                 conversationTitle = "",
+                selectedTurnId = "",
+                features = s.features.copy(
+                    draft = "",
+                    blindLabels = blindLabels,
+                    searchQuery = "",
+                    searchOpen = false,
+                    searchCounts = emptyMap(),
+                    statsExpanded = false,
+                    insightsOpen = false,
+                    attachedImages = emptyList(),
+                    judge = JudgeUiState(),
+                ),
             )
         }
+        imageBase64.clear()
 
-        val transcriptPairs = priorTurns.map { t ->
+        val historyForContext = if (useMemory) priorTurns else emptyList()
+        val transcriptPairs = historyForContext.map { t ->
             t.prompt to t.lanes.map { Triple(it.provider, it.text, it.status == LaneStatus.DONE) }
         }
 
@@ -388,7 +412,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
                     launch {
                         laneJobs[p] = currentCoroutineContext().job
                         try {
-                            runLane(p, trimmed, transcriptPairs, credentialStore.modelId(p), newToken)
+                            runLane(p, trimmed, transcriptPairs, credentialStore.modelId(p), newToken, imagesSnapshot)
                         } finally {
                             laneJobs.remove(p)
                             syncStreamingFlag()
@@ -406,10 +430,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun tokenCurrent(token: String): Boolean = token == turnToken
-
-    private fun syncStreamingFlag() {
-        _uiState.update { s -> s.copy(streaming = s.lanes.any { it.isActive }) }
-    }
+    private fun syncStreamingFlag() { _uiState.update { s -> s.copy(streaming = s.lanes.any { it.isActive }) } }
 
     private suspend fun runLane(
         provider: ProviderId,
@@ -417,72 +438,67 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         priorTurns: List<Pair<String, List<Triple<ProviderId, String, Boolean>>>>,
         modelId: String,
         token: String,
+        images: List<String> = emptyList(),
     ) {
         val startMs = System.currentTimeMillis()
         var ttft: Long? = null
         val sb = StringBuilder()
         var lastEmitMs = 0L
+        val useNetwork = credentialStore.isConnected(provider)
 
         fun push(status: LaneStatus, tokens: Int = 0, error: String? = null) {
             if (!tokenCurrent(token)) return
             val now = System.currentTimeMillis()
             val elapsed = now - startMs
-            val textSnapshot = sb.toString()
+            val snapshot = sb.toString()
             _uiState.update { s ->
-                s.copy(
-                    lanes = s.lanes.map { l ->
-                        if (l.provider == provider) {
-                            l.copy(
-                                status = status,
-                                text = textSnapshot,
-                                elapsedMs = elapsed,
-                                ttftMs = ttft,
-                                tokensOut = tokens.ifPositive(l.tokensOut),
-                                errorMessage = error,
-                            )
-                        } else l
-                    },
-                )
+                s.copy(lanes = s.lanes.map { l ->
+                    if (l.provider == provider) l.copy(
+                        status = status, text = snapshot, elapsedMs = elapsed, ttftMs = ttft,
+                        tokensOut = tokens.ifPositive(l.tokensOut), errorMessage = error,
+                    ) else l
+                })
             }
         }
 
         try {
             val messages: List<ChatMessage> = Transcript.forProvider(priorTurns, provider, prompt)
-            val useNetwork = credentialStore.isConnected(provider)
-            val req = StreamRequest(modelId = modelId, systemPrompt = _uiState.value.systemPrompt, messages = messages)
+            val effectiveSystem = PromptPresets.composeSystemPrompt(_uiState.value.features.promptPreset, _uiState.value.systemPrompt)
+            val req = StreamRequest(modelId = modelId, systemPrompt = effectiveSystem, messages = messages, images = images)
             val outcome = if (useNetwork) {
                 networkClients.stream(provider, req) { delta ->
                     if (ttft == null) ttft = System.currentTimeMillis() - startMs
                     sb.append(delta)
                     val now = System.currentTimeMillis()
-                    if (now - lastEmitMs > 95L) {
-                        lastEmitMs = now
-                        push(LaneStatus.STREAMING, sb.length / 4)
-                    }
+                    if (now - lastEmitMs > 180L) { lastEmitMs = now; push(LaneStatus.STREAMING, sb.length / 4) }
                 }
             } else {
-                kotlinx.coroutines.withContext(Dispatchers.Default) {
+                withContext(Dispatchers.Default) {
                     demoClient.stream(provider, req) { delta ->
                         if (ttft == null) ttft = System.currentTimeMillis() - startMs
                         sb.append(delta)
                         val now = System.currentTimeMillis()
-                        if (now - lastEmitMs > 95L) {
-                            lastEmitMs = now
-                            push(LaneStatus.STREAMING, sb.length / 4)
-                        }
+                        if (now - lastEmitMs > 180L) { lastEmitMs = now; push(LaneStatus.STREAMING, sb.length / 4) }
                     }
                 }
             }
-            if (outcome.text.length >= sb.length) {
-                sb.setLength(0)
-                sb.append(outcome.text)
-            }
-            push(LaneStatus.DONE, outcome.outputTokens.ifPositive(sb.length / 4))
+            if (outcome.text.length >= sb.length) { sb.setLength(0); sb.append(outcome.text) }
+            val outTok = outcome.outputTokens.ifPositive(sb.length / 4)
+            push(LaneStatus.DONE, outTok)
+            if (useNetwork) recordUsage(provider, outTok, outcome.inputTokens, System.currentTimeMillis() - startMs, ttft ?: 0L)
         } catch (e: CancellationException) {
-            push(LaneStatus.CANCELLED)
-            throw e
+            push(LaneStatus.CANCELLED); throw e
         } catch (e: Exception) {
             push(LaneStatus.ERROR, error = friendly(provider, e.message ?: "Request failed"))
+        }
+    }
+
+    private fun recordUsage(provider: ProviderId, outputTokens: Int, inputTokens: Int, elapsedMs: Long, ttftMs: Long) {
+        _uiState.update { s ->
+            val updated = ProviderUsage.record(s.features.usageStats[provider], outputTokens, inputTokens, elapsedMs, ttftMs)
+            val map = s.features.usageStats + (provider to updated)
+            saveUsage(map)
+            s.copy(features = s.features.copy(usageStats = map))
         }
     }
 
@@ -490,37 +506,24 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun cancelAllLaneJobs() {
         networkClients.cancelAll()
-        turnSupervisor?.cancel()
-        turnSupervisor = null
-        laneJobs.values.forEach { it.cancel() }
-        laneJobs.clear()
+        rewriteJobs.values.forEach { it.cancel() }
+        rewriteJobs.clear()
+        turnSupervisor?.cancel(); turnSupervisor = null
+        laneJobs.values.forEach { it.cancel() }; laneJobs.clear()
         turnToken = UUID.randomUUID().toString()
     }
 
     fun stopAll() {
-        // Persist partial/stopped answers synchronously BEFORE cancelling jobs so a
-        // subsequent process kill never loses a stopped turn on disk.
         persistActiveTurn(_uiState.value.turns, activeTurnId)
         cancelAllLaneJobs()
-        _uiState.update { s ->
-            s.copy(
-                streaming = false,
-                lanes = s.lanes.map { l -> if (l.isActive) l.copy(status = LaneStatus.CANCELLED) else l },
-            )
-        }
+        _uiState.update { s -> s.copy(streaming = false, lanes = s.lanes.map { l -> if (l.isActive) l.copy(status = LaneStatus.CANCELLED) else l }) }
         persistActiveTurn(_uiState.value.turns, activeTurnId)
     }
 
     fun stopLane(provider: ProviderId) {
         networkClients.cancelProvider(provider)
         laneJobs[provider]?.cancel()
-        _uiState.update { s ->
-            s.copy(
-                lanes = s.lanes.map { l ->
-                    if (l.provider == provider && l.isActive) l.copy(status = LaneStatus.CANCELLED) else l
-                },
-            )
-        }
+        _uiState.update { s -> s.copy(lanes = s.lanes.map { l -> if (l.provider == provider && l.isActive) l.copy(status = LaneStatus.CANCELLED) else l }) }
         if (_uiState.value.lanes.none { it.isActive }) {
             _uiState.update { it.copy(streaming = false) }
             persistActiveTurn(_uiState.value.turns, activeTurnId)
@@ -530,35 +533,25 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     fun retryLane(provider: ProviderId) {
         if (_uiState.value.prompt.isBlank()) return
         if (!credentialStore.isConnected(provider) && !_uiState.value.demoMode) {
-            _uiState.update { it.copy(page = VariantPage.Connect) }
-            emitEvent("Connect ${provider.displayName} first")
-            return
+            _uiState.update { it.copy(page = VariantPage.Connect) }; emitEvent("Connect ${provider.displayName} first"); return
         }
         laneJobs[provider]?.cancel()
         networkClients.cancelProvider(provider)
-
         val priorTurns = _uiState.value.turns
-        val transcriptPairs = priorTurns.map { t ->
-            t.prompt to t.lanes.map { Triple(it.provider, it.text, it.status == LaneStatus.DONE) }
-        }
+        val transcriptPairs = priorTurns.map { t -> t.prompt to t.lanes.map { Triple(it.provider, it.text, it.status == LaneStatus.DONE) } }
         val capturedToken = turnToken
         val capturedTurnId = activeTurnId
         _uiState.update { s ->
-            s.copy(
-                streaming = true,
-                lanes = s.lanes.map { l ->
-                    if (l.provider == provider) l.copy(status = LaneStatus.CONNECTING, text = "", errorMessage = null, elapsedMs = 0) else l
-                },
-            )
+            s.copy(streaming = true, lanes = s.lanes.map { l ->
+                if (l.provider == provider) l.copy(status = LaneStatus.CONNECTING, text = "", errorMessage = null, elapsedMs = 0) else l
+            })
         }
         val modelId = credentialStore.modelId(provider)
         val job = viewModelScope.launch {
             runLane(provider, _uiState.value.prompt, transcriptPairs, modelId, capturedToken)
             if (tokenCurrent(capturedToken)) {
                 syncStreamingFlag()
-                if (_uiState.value.lanes.none { it.isActive }) {
-                    persistActiveTurn(priorTurns, capturedTurnId)
-                }
+                if (_uiState.value.lanes.none { it.isActive }) persistActiveTurn(priorTurns, capturedTurnId)
             }
             laneJobs.remove(provider)
         }
@@ -570,29 +563,20 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         if (_uiState.value.prompt.isBlank()) return
         val currentLanes = _uiState.value.lanes.filter { it.status != LaneStatus.IDLE || it.text.isNotBlank() || it.errorMessage != null }
         if (currentLanes.none { it.text.isNotBlank() || it.errorMessage != null }) return
-
         val updatedTurn = TurnRecord(id, _uiState.value.prompt, currentLanes)
         val allTurns = (priorTurns.filter { it.id != id } + updatedTurn).sortedBy { it.createdAtMs }
-        val chatId = _uiState.value.chatId ?: UUID.randomUUID().toString().also { newId ->
-            _uiState.update { it.copy(chatId = newId) }
-        }
+        val chatId = _uiState.value.chatId ?: UUID.randomUUID().toString().also { newId -> _uiState.update { it.copy(chatId = newId) } }
+        val existingPinned = chatStore.load(chatId)?.pinned == true
         val title = _uiState.value.conversationTitle.ifBlank { _uiState.value.prompt.take(36) }
         val now = System.currentTimeMillis()
         val chat = PersistedChat(
-            id = chatId,
-            title = title,
-            createdAtMs = allTurns.firstOrNull()?.createdAtMs ?: now,
-            updatedAtMs = now,
+            id = chatId, title = title, createdAtMs = allTurns.firstOrNull()?.createdAtMs ?: now, updatedAtMs = now,
             turns = allTurns.map { t ->
-                PersistedTurn(
-                    id = t.id,
-                    prompt = t.prompt,
-                    createdAtMs = t.createdAtMs,
-                    lanes = t.lanes.map { l ->
-                        PersistedLane(l.provider, l.text, l.modelId, l.status, l.elapsedMs, l.tokensOut, l.authLabel, l.errorMessage)
-                    },
-                )
+                PersistedTurn(t.id, t.prompt, t.createdAtMs, t.lanes.map { l ->
+                    PersistedLane(l.provider, l.text, l.modelId, l.status, l.elapsedMs, l.tokensOut, l.authLabel, l.errorMessage, l.vote, l.isBest)
+                })
             },
+            pinned = existingPinned,
         )
         runCatching { chatStore.save(chat) }
         viewModelScope.launch(Dispatchers.IO) {
@@ -603,30 +587,26 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newChat() {
         stopAll()
-        _uiState.update {
-            it.copy(
-                chatId = null,
-                turns = emptyList(),
-                prompt = "",
-                lanes = emptyList(),
-                conversationTitle = "",
-                page = VariantPage.Compare,
-            )
-        }
+        _uiState.update { it.copy(chatId = null, turns = emptyList(), prompt = "", lanes = emptyList(), conversationTitle = "", page = VariantPage.Compare, selectedTurnId = "", features = it.features.copy(judge = JudgeUiState(), insightsOpen = false, statsExpanded = false, searchOpen = false, searchQuery = "", searchCounts = emptyMap(), editPromptOpen = false, historyOpen = false)) }
     }
 
     fun openChat(id: String) {
         stopAll()
         val chat = chatStore.load(id) ?: return
         val lastTurn = chat.turns.lastOrNull()
+        val restored = lastTurn?.lanes?.map { it.toUi() } ?: emptyList()
         _uiState.update {
             it.copy(
-                chatId = chat.id,
-                conversationTitle = chat.title,
+                chatId = chat.id, conversationTitle = chat.title,
                 turns = chat.turns.dropLast(1).map { t -> t.toRecord() },
-                prompt = lastTurn?.prompt.orEmpty(),
-                lanes = lastTurn?.lanes?.map { l -> l.toUi() } ?: emptyList(),
-                page = VariantPage.Compare,
+                prompt = lastTurn?.prompt.orEmpty(), lanes = restored, page = VariantPage.Compare,
+                selectedTurnId = "",
+                features = it.features.copy(
+                    blindLabels = BlindLabeler.assign((lastTurn?.id ?: "x").hashCode().toLong()),
+                    searchCounts = computeSearchCounts(restored, it.features.searchQuery),
+                    judge = JudgeUiState(),
+                    historyOpen = false,
+                ),
             )
         }
         activeTurnId = lastTurn?.id ?: UUID.randomUUID().toString()
@@ -642,26 +622,17 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     private fun PersistedLane.toUi() = LaneUi(
         provider = provider,
         status = if (status == LaneStatus.STREAMING || status == LaneStatus.CONNECTING) LaneStatus.CANCELLED else status,
-        text = text,
-        modelId = modelId,
-        elapsedMs = elapsedMs,
-        tokensOut = tokensOut,
-        authLabel = authLabel,
-        errorMessage = errorMessage,
+        text = text, modelId = modelId, elapsedMs = elapsedMs, tokensOut = tokensOut,
+        authLabel = authLabel, errorMessage = errorMessage,
         excluded = status == LaneStatus.IDLE && text.isBlank(),
+        vote = vote, isBest = isBest,
     )
 
-    fun copyTextFeedback() {
-        emitEvent("Copied to clipboard")
-    }
-
-    fun emitEvent(message: String) {
-        _events.tryEmit(message)
-    }
+    fun copyTextFeedback() { emitEvent("Copied to clipboard") }
+    fun emitEvent(message: String) { _events.tryEmit(message) }
 
     override fun onCleared() {
-        networkClients.cancelAll()
-        cancelOAuth()
+        networkClients.cancelAll(); cancelOAuth(); judgeJob?.cancel()
         super.onCleared()
     }
 
@@ -683,5 +654,448 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     private fun conciseReason(raw: String): String {
         val clean = raw.replace(Regex("https?://\\S+"), "").replace(Regex("\\s+"), " ").trim()
         return clean.take(110)
+    }
+
+    /* ======================= PRISM 2.0 FEATURES ======================= */
+
+    fun setDraft(text: String) {
+        prefs.edit().putString("draft_text", text).apply()
+        _uiState.update { it.copy(features = it.features.copy(draft = text)) }
+    }
+
+    fun appendDraft(text: String) {
+        val cur = _uiState.value.features.draft
+        val next = if (cur.isBlank()) text else "$cur $text"
+        setDraft(next)
+    }
+
+    // 1. Blind mode
+    fun toggleBlindMode() {
+        _uiState.update { s ->
+            val next = !s.features.blindMode
+            s.copy(features = s.features.copy(blindMode = next))
+        }
+        prefs.edit().putBoolean("blind_mode", _uiState.value.features.blindMode).apply()
+        emitEvent(if (_uiState.value.features.blindMode) "Blind mode on — models are anonymized as A/B/C" else "Blind mode off — showing model names")
+    }
+
+    fun revealBlind() {
+        // Session-only reveal: does not flip the saved preference.
+        _uiState.update { it.copy(features = it.features.copy(blindMode = false)) }
+        emitEvent("Names revealed for this session")
+    }
+
+    // 2. Judge & Synthesize
+    fun openJudge() {
+        val hasAnswers = _uiState.value.lanes.any { it.text.isNotBlank() }
+        if (!hasAnswers) { emitEvent("Ask a question first, then run the judge"); return }
+        _uiState.update { it.copy(features = it.features.copy(judge = JudgeUiState(open = true))) }
+    }
+
+    fun closeJudge() {
+        judgeJob?.cancel(); judgeJob = null
+        _uiState.update { s -> s.copy(features = s.features.copy(judge = s.features.judge.copy(open = false, running = false))) }
+    }
+
+    fun runJudge(judgeProvider: ProviderId? = null) {
+        val state = _uiState.value
+        val lanes = displayedLanes(state).filter { it.text.isNotBlank() }
+        if (lanes.isEmpty()) { emitEvent("No answers to judge yet"); return }
+        val usable = ProviderId.entries.filter { it in state.enabledProviders && (credentialStore.isConnected(it) || state.demoMode) }
+        val chosen = judgeProvider ?: usable.firstOrNull { credentialStore.isConnected(it) } ?: usable.firstOrNull()
+        if (chosen == null) { emitEvent("Connect a provider or enable Demo mode to run the judge"); return }
+        val useNetwork = credentialStore.isConnected(chosen)
+        val labels = state.features.blindLabels
+        val prompt = JudgePromptBuilder.build(displayedPrompt(state), lanes, labels)
+
+        judgeJob?.cancel()
+        _uiState.update { s ->
+            s.copy(features = s.features.copy(judge = JudgeUiState(
+                open = true, running = true, text = "",
+                isDemo = !useNetwork,
+                judgeLabel = if (useNetwork) chosen.displayName else "Demo judge",
+            )))
+        }
+        judgeJob = viewModelScope.launch {
+            val sb = StringBuilder()
+            var last = 0L
+            fun push() {
+                val text = sb.toString()
+                _uiState.update { s -> s.copy(features = s.features.copy(judge = s.features.judge.copy(text = text))) }
+            }
+            try {
+                if (useNetwork) {
+                    val req = StreamRequest(
+                        modelId = credentialStore.modelId(chosen),
+                        systemPrompt = "You are a rigorous, impartial model-response judge. Be concise and concrete.",
+                        messages = listOf(ChatMessage("user", prompt)),
+                    )
+                    networkClients.stream(chosen, req) { delta ->
+                        sb.append(delta)
+                        val now = System.currentTimeMillis()
+                        if (now - last > 180L) { last = now; push() }
+                    }
+                    push()
+                } else {
+                    // Deterministic offline demo judge — clearly labeled as Demo judge.
+                    val demoText = buildDemoJudgeText(lanes, labels, state.prompt)
+                    withContext(Dispatchers.Default) {
+                        val chunks = demoText.split("(?<=\\s)|(?=[,\\n])".toRegex()).filter { it.isNotEmpty() }
+                        for (chunk in chunks) {
+                            sb.append(chunk)
+                            val now = System.currentTimeMillis()
+                            if (now - last > 70L) { last = now; push() }
+                            delay(18)
+                        }
+                    }
+                    push()
+                }
+                _uiState.update { s -> s.copy(features = s.features.copy(judge = s.features.judge.copy(running = false, error = null))) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { s -> s.copy(features = s.features.copy(judge = s.features.judge.copy(running = false, error = friendly(chosen, e.message ?: "Judge failed")))) }
+            }
+        }
+    }
+
+    private fun buildDemoJudgeText(lanes: List<LaneUi>, labels: Map<ProviderId, String>, question: String): String {
+        val insights = app.prism.core.features.AnswerInsights.analyze(lanes)
+        val sb = StringBuilder()
+        sb.appendLine("*Demo judge — illustrative format only; scores are not computed from the sample text. Connect an account and tap Run judge for a live evaluation.*")
+        sb.appendLine()
+        sb.appendLine("| Response | Accuracy | Usefulness | Clarity | Overall |")
+        sb.appendLine("|---|---|---|---|---|")
+        lanes.forEachIndexed { idx, lane ->
+            val l = labels[lane.provider] ?: "?"
+            // Deterministic heuristic sub-scores from observable text features (no index-based jitter).
+            val text = lane.text
+            val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
+            val hasStructure = text.contains("```") || text.contains(Regex("(?m)^\\d+\\. ")) || text.contains("**")
+            val hasTable = text.contains('|')
+            val hasList = text.contains(Regex("(?m)^[-*] "))
+            val lengthFit = when { words < 40 -> 7; words <= 220 -> 9; words <= 380 -> 8; else -> 7 }
+            val structure = (if (hasStructure) 9 else 7) + (if (hasList) 0 else 0)
+            val clarity = if (hasTable || hasList) 9 else 8
+            val accuracy = if (hasTable) 9 else 8
+            val overall = ((lengthFit + structure + clarity + accuracy) / 4.0).toInt().coerceIn(1, 10)
+            sb.appendLine("| Model $l | $accuracy/10 | $structure/10 | $clarity/10 | $overall/10 |")
+        }
+        sb.appendLine()
+        lanes.forEachIndexed { idx, lane ->
+            val l = labels[lane.provider] ?: "?"
+            val traits = buildList {
+                if (lane.text.contains("```")) add("includes a code snippet")
+                if (lane.text.contains('|')) add("uses a comparison table")
+                if (lane.text.startsWith("**") || lane.text.contains("**")) add("leads with a bold headline")
+                if (lane.text.contains(Regex("(?m)^\\d+\\. "))) add("uses a numbered list")
+            }
+            val traitText = if (traits.isEmpty()) "gives a plain prose answer" else traits.joinToString(" and ")
+            sb.appendLine("- **Model $l** $traitText.")
+        }
+        sb.appendLine()
+        sb.appendLine("## Best combined answer")
+        sb.appendLine()
+        val topics = insights.commonTopics.take(3).joinToString(", ")
+        sb.appendLine("Use the clearest recommendation as the opening line, keep any code or table that makes the answer easier to act on, and add the caveats the other responses raised" + if (topics.isNotBlank()) " around $topics." else ".")
+        return sb.toString()
+    }
+
+    // 3. Insights
+    fun toggleInsights() { _uiState.update { s -> s.copy(features = s.features.copy(insightsOpen = !s.features.insightsOpen)) } }
+
+    // 4. Votes
+    fun vote(provider: ProviderId, delta: Int) {
+        _uiState.update { s ->
+            s.copy(lanes = s.lanes.map { l ->
+                if (l.provider == provider) {
+                    val target = delta.coerceIn(-1, 1)
+                    l.copy(vote = if (l.vote == target) 0 else target)
+                } else l
+            })
+        }
+        persistActiveTurn(_uiState.value.turns, activeTurnId)
+    }
+
+    fun voteBest(provider: ProviderId) {
+        _uiState.update { s ->
+            val already = s.lanes.firstOrNull { it.provider == provider }?.isBest == true
+            s.copy(lanes = s.lanes.map { l -> l.copy(isBest = !already && l.provider == provider) })
+        }
+        persistActiveTurn(_uiState.value.turns, activeTurnId)
+        emitEvent(if (_uiState.value.lanes.any { it.isBest }) "Marked best answer" else "Best answer cleared")
+    }
+
+    // 5. TTS speak handled in MainActivity (TtsController)
+    fun setSpeaking(provider: ProviderId?) {
+        _uiState.update { it.copy(features = it.features.copy(speakingProvider = provider)) }
+    }
+
+    // 6. Share / Export
+    fun requestShare(provider: ProviderId?) {
+        _uiCommands.tryEmit(if (provider != null) "share:${provider.name}" else "share:ALL")
+    }
+
+    fun requestExportFile() { _uiCommands.tryEmit("export_file") }
+
+    // 7. Lane rewrites
+    fun rewriteLane(provider: ProviderId, mode: String) {
+        val lane = _uiState.value.lanes.firstOrNull { it.provider == provider } ?: return
+        if (lane.text.isBlank() || lane.isActive) return
+        if (!credentialStore.isConnected(provider) && !_uiState.value.demoMode) {
+            emitEvent("Connect ${provider.displayName} to rewrite with the real model"); return
+        }
+        rewriteJobs[provider]?.cancel()
+        val instruction = when (mode) {
+            "shorter" -> "Rewrite your previous answer so it is at most half as long. Keep the core recommendation and the single most important code snippet or example. Be direct."
+            "eli5" -> "Rewrite your previous answer so a smart beginner can follow it easily: simple analogies, short sentences, no unexplained jargon."
+            else -> "Expand your previous answer with more concrete depth: edge cases, exact implementation details, and pitfalls to avoid."
+        }
+        val startMs = System.currentTimeMillis()
+        val token = turnToken
+        _uiState.update { s ->
+            s.copy(lanes = s.lanes.map { l -> if (l.provider == provider) l.copy(status = LaneStatus.CONNECTING, text = "", errorMessage = null, elapsedMs = 0, tokensOut = 0) else l })
+        }
+        val job = viewModelScope.launch {
+            val sb = StringBuilder()
+            var last = 0L
+            var ttft: Long? = null
+            fun push(status: LaneStatus, tokens: Int = 0, error: String? = null) {
+                if (!tokenCurrent(token)) return
+                val elapsed = System.currentTimeMillis() - startMs
+                val snapshot = sb.toString()
+                _uiState.update { s ->
+                    s.copy(lanes = s.lanes.map { l ->
+                        if (l.provider == provider) l.copy(status = status, text = snapshot, elapsedMs = elapsed, ttftMs = ttft, tokensOut = tokens, errorMessage = error) else l
+                    })
+                }
+            }
+            try {
+                val req = StreamRequest(
+                    modelId = credentialStore.modelId(provider),
+                    systemPrompt = "You are a helpful assistant revising your own earlier answer.",
+                    messages = listOf(
+                        ChatMessage("user", _uiState.value.prompt),
+                        ChatMessage("assistant", lane.text),
+                        ChatMessage("user", instruction),
+                    ),
+                )
+                val useNetwork = credentialStore.isConnected(provider)
+                val outcome = if (useNetwork) {
+                    networkClients.stream(provider, req) { delta ->
+                        if (ttft == null) ttft = System.currentTimeMillis() - startMs
+                        sb.append(delta)
+                        val now = System.currentTimeMillis()
+                        if (now - last > 180L) { last = now; push(LaneStatus.STREAMING, sb.length / 4) }
+                    }
+                } else {
+                    withContext(Dispatchers.Default) {
+                        demoClient.stream(provider, req) { delta ->
+                            if (ttft == null) ttft = System.currentTimeMillis() - startMs
+                            sb.append(delta)
+                            val now = System.currentTimeMillis()
+                            if (now - last > 180L) { last = now; push(LaneStatus.STREAMING, sb.length / 4) }
+                        }
+                    }
+                }
+                if (outcome.text.length >= sb.length) { sb.setLength(0); sb.append(outcome.text) }
+                push(LaneStatus.DONE, outcome.outputTokens.ifPositive(sb.length / 4))
+                syncStreamingFlag()
+                persistActiveTurn(_uiState.value.turns, activeTurnId)
+            } catch (e: CancellationException) {
+                push(LaneStatus.CANCELLED); throw e
+            } catch (e: Exception) {
+                push(LaneStatus.ERROR, error = friendly(provider, e.message ?: "Rewrite failed"))
+                syncStreamingFlag()
+            } finally {
+                rewriteJobs.remove(provider)
+            }
+        }
+        rewriteJobs[provider] = job
+        _uiState.update { it.copy(streaming = true) }
+    }
+
+    // 8. Prompt preset
+    fun selectPreset(id: String) {
+        prefs.edit().putString("prompt_preset", id).apply()
+        _uiState.update { it.copy(features = it.features.copy(promptPreset = id)) }
+    }
+
+    // 9. Font scale
+    fun setFontScale(index: Int) {
+        val clamped = index.coerceIn(0, 3)
+        prefs.edit().putInt("font_scale_index", clamped).apply()
+        _uiState.update { it.copy(features = it.features.copy(fontScaleIndex = clamped)) }
+    }
+
+    // 10. Find in answers
+    private fun computeSearchCounts(lanes: List<LaneUi>, query: String): Map<ProviderId, Int> {
+        if (query.trim().length < 2) return emptyMap()
+        return lanes.associate { l -> l.provider to SearchHighlighter.countMatches(l.text, query) }
+    }
+
+    fun toggleSearch() {
+        _uiState.update { s ->
+            val nextOpen = !s.features.searchOpen
+            s.copy(features = s.features.copy(
+                searchOpen = nextOpen,
+                searchQuery = if (nextOpen) s.features.searchQuery else "",
+                searchCounts = if (nextOpen) computeSearchCounts(s.lanes, s.features.searchQuery) else emptyMap(),
+            ))
+        }
+    }
+
+    fun setSearchQuery(q: String) {
+        _uiState.update { s -> s.copy(features = s.features.copy(searchQuery = q, searchCounts = computeSearchCounts(displayedLanes(s), q))) }
+    }
+
+    // 11. Images (Photo Picker callback)
+    fun addImage(id: String, bitmap: Bitmap, base64Jpeg: String) {
+        imageBase64[id] = base64Jpeg
+        val ui = ImageAttachmentUi(id = id, thumb = bitmap.asImageBitmap())
+        _uiState.update { s -> s.copy(features = s.features.copy(attachedImages = (s.features.attachedImages + ui).take(3))) }
+    }
+
+    fun removeImage(id: String) {
+        imageBase64.remove(id)
+        _uiState.update { s -> s.copy(features = s.features.copy(attachedImages = s.features.attachedImages.filter { it.id != id })) }
+    }
+
+    fun requestPickImages() { _uiCommands.tryEmit("pick_images") }
+    fun requestVoiceInput() { _uiCommands.tryEmit("voice_input") }
+
+    // 13. Templates
+    fun toggleTemplates() { _uiState.update { s -> s.copy(features = s.features.copy(templatesOpen = !s.features.templatesOpen)) } }
+
+    fun useTemplate(id: String) {
+        val t = _uiState.value.templates.firstOrNull { it.id == id } ?: return
+        setDraft(t.body)
+        _uiState.update { s -> s.copy(features = s.features.copy(templatesOpen = false)) }
+        emitEvent("Template inserted — edit and send")
+    }
+
+    fun saveTemplate(title: String, body: String) {
+        if (title.isBlank() || body.isBlank()) { emitEvent("Give the template a title and body"); return }
+        val tpl = PromptTemplate("u-" + UUID.randomUUID().toString().take(8), title.trim(), "Custom template", body.trim(), isCustom = true)
+        _uiState.update { s ->
+            val next = listOf(tpl) + s.templates
+            prefs.edit().putString("custom_templates_json", PromptTemplates.toCustomJson(next)).apply()
+            s.copy(templates = next)
+        }
+        emitEvent("Saved template")
+    }
+
+    fun deleteTemplate(id: String) {
+        _uiState.update { s ->
+            val next = s.templates.filterNot { it.id == id && it.isCustom }
+            prefs.edit().putString("custom_templates_json", PromptTemplates.toCustomJson(next)).apply()
+            s.copy(templates = next)
+        }
+    }
+
+    // 15. History
+    fun toggleHistory() {
+        _uiState.update { s -> s.copy(features = s.features.copy(historyOpen = !s.features.historyOpen)) }
+    }
+
+    private var historySearchJob: Job? = null
+    fun searchHistory(q: String) {
+        // Update the text field synchronously; debounce the disk scan and cancel stale queries.
+        _uiState.update { s -> s.copy(features = s.features.copy(historyQuery = q)) }
+        historySearchJob?.cancel()
+        historySearchJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(180)
+            val results = chatStore.search(q)
+            if (currentCoroutineContext().isActive) {
+                _uiState.update { s -> if (s.features.historyQuery == q) s.copy(features = s.features.copy(historyResults = results)) else s }
+            }
+        }
+    }
+
+    fun togglePinChat(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cur = chatStore.load(id) ?: return@launch
+            chatStore.setPinned(id, !(cur.pinned == true))
+            val hist = chatStore.listSummaries()
+            _uiState.update { it.copy(history = hist) }
+        }
+    }
+
+    fun renameChat(id: String, newTitle: String) {
+        if (newTitle.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            chatStore.rename(id, newTitle)
+            val hist = chatStore.listSummaries()
+            _uiState.update { s -> s.copy(history = hist, conversationTitle = if (s.chatId == id) newTitle.trim() else s.conversationTitle) }
+        }
+    }
+
+    // 14. Edit prompt / fork
+    fun toggleEditPrompt() { _uiState.update { s -> s.copy(features = s.features.copy(editPromptOpen = !s.features.editPromptOpen)) } }
+
+    fun submitEditedPrompt(text: String, useMemory: Boolean) {
+        _uiState.update { s -> s.copy(features = s.features.copy(editPromptOpen = false)) }
+        send(text, useMemory = useMemory)
+    }
+
+    fun toggleContextMemory() {
+        _uiState.update { s ->
+            val next = !s.features.contextMemory
+            prefs.edit().putBoolean("context_memory", next).apply()
+            s.copy(features = s.features.copy(contextMemory = next))
+        }
+    }
+
+    // 17. Sync scroll
+    fun toggleSyncScroll() {
+        _uiState.update { s ->
+            val next = !s.features.syncScroll
+            prefs.edit().putBoolean("sync_scroll", next).apply()
+            s.copy(features = s.features.copy(syncScroll = next))
+        }
+    }
+
+    // 19. Haptics
+    fun toggleHaptics() {
+        _uiState.update { s ->
+            val next = !s.features.hapticsEnabled
+            prefs.edit().putBoolean("haptics_enabled", next).apply()
+            s.copy(features = s.features.copy(hapticsEnabled = next))
+        }
+    }
+
+    // 20. Round stats card
+    fun toggleStats() { _uiState.update { s -> s.copy(features = s.features.copy(statsExpanded = !s.features.statsExpanded)) } }
+
+    // Turn selection hoisted so actions (judge/share/export/search) match what is displayed
+    fun selectTurn(turnId: String) {
+        _uiState.update { s ->
+            val displayed = s.turns.firstOrNull { it.id == turnId }?.lanes ?: s.lanes
+            s.copy(selectedTurnId = turnId, features = s.features.copy(searchCounts = computeSearchCounts(displayed, s.features.searchQuery)))
+        }
+    }
+
+    private fun displayedLanes(s: PrismUiState): List<LaneUi> =
+        if (s.selectedTurnId.isNotBlank()) s.turns.firstOrNull { it.id == s.selectedTurnId }?.lanes ?: s.lanes else s.lanes
+
+    private fun displayedPrompt(s: PrismUiState): String =
+        if (s.selectedTurnId.isNotBlank()) s.turns.firstOrNull { it.id == s.selectedTurnId }?.prompt ?: s.prompt else s.prompt
+
+    /** For MainActivity share/export: produce markdown content for current or specified provider. */
+    fun buildShareText(providerName: String?): String {
+        val s = _uiState.value
+        val blind = s.features.blindMode
+        val turnId = s.selectedTurnId.ifBlank { activeTurnId }
+        val labels = if (s.selectedTurnId.isNotBlank()) BlindLabeler.assign(s.selectedTurnId.hashCode().toLong()) else s.features.blindLabels
+        val lanes = displayedLanes(s)
+        val prompt = displayedPrompt(s)
+        return if (providerName != null && providerName != "ALL") {
+            val p = runCatching { ProviderId.valueOf(providerName) }.getOrNull()
+            val lane = lanes.firstOrNull { it.provider == p }
+            if (lane != null) app.prism.core.features.ExportFormatter.singleAnswer(prompt, lane, blind, labels[p] ?: "?")
+            else app.prism.core.features.ExportFormatter.fullComparison(prompt, lanes, blind, labels, s.conversationTitle.ifBlank { "Prism comparison" })
+        } else {
+            app.prism.core.features.ExportFormatter.fullComparison(prompt, lanes, blind, labels, s.conversationTitle.ifBlank { "Prism comparison" })
+        }
     }
 }

@@ -165,7 +165,18 @@ internal fun CompactMarkdown(
     onCopyCode: ((String) -> Unit)? = null,
     showCursor: Boolean = false,
     color: Color = MaterialTheme.colorScheme.onSurface,
+    highlightQuery: String = "",
+    fontScale: Float = 1f,
 ) {
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    if (fontScale != 1f) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * fontScale),
+        ) {
+            CompactMarkdown(markdown, modifier, onCopyCode, showCursor, color, highlightQuery, 1f)
+        }
+        return
+    }
     val blocks = remember(markdown) { parsePBlocks(markdown) }
     val scheme = MaterialTheme.colorScheme
     val accent = scheme.primary
@@ -175,6 +186,10 @@ internal fun CompactMarkdown(
         letterSpacing = 0.sp,
         lineBreak = LineBreak.Paragraph,
     )
+    val markBg = scheme.primary.copy(alpha = 0.34f)
+    val markFg = scheme.onSurface
+    fun hl(a: AnnotatedString): AnnotatedString =
+        if (highlightQuery.isBlank()) a else app.prism.core.features.SearchHighlighter.highlight(a, highlightQuery, markBg, markFg)
     val lastIndex = blocks.lastIndex
     val lastIsText = lastIndex >= 0 && (blocks[lastIndex] is PBlock.Para || blocks[lastIndex] is PBlock.Bullet)
 

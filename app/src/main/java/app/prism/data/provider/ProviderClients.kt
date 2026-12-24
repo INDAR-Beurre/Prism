@@ -24,6 +24,7 @@ data class StreamRequest(
     val modelId: String,
     val systemPrompt: String,
     val messages: List<ChatMessage>,
+    val images: List<String> = emptyList(),
 )
 
 data class StreamOutcome(
@@ -107,29 +108,7 @@ class NetworkProviderClients(
         when (provider) {
             ProviderId.CHATGPT -> {
                 val messages = Transcript.normalizeAlternating(req.messages, "assistant")
-                val input = JsonArray()
-                for (m in messages) {
-                    val item = JsonObject().apply {
-                        addProperty("type", "message")
-                        addProperty("role", m.role)
-                        add("content", JsonArray().apply {
-                            add(JsonObject().apply {
-                                addProperty("type", if (m.role == "user") "input_text" else "output_text")
-                                addProperty("text", m.text)
-                            })
-                        })
-                    }
-                    input.add(item)
-                }
-                val payload = JsonObject().apply {
-                    addProperty("model", req.modelId)
-                    addProperty("store", false)
-                    addProperty("stream", true)
-                    addProperty("instructions", req.systemPrompt)
-                    add("input", input)
-                    add("text", JsonObject().apply { addProperty("verbosity", "medium") })
-                }
-                body = gson.toJson(payload)
+                body = ProviderPayloads.buildOpenAiBody(req.modelId, req.systemPrompt, messages, req.images)
                 if (useOAuth) {
                     val token = oauth.validAccessToken(provider, forceRefresh = forceRefresh)
                     url = "https://chatgpt.com/backend-api/codex/responses"
@@ -150,41 +129,7 @@ class NetworkProviderClients(
 
             ProviderId.CLAUDE -> {
                 val messages = Transcript.normalizeAlternating(req.messages, "assistant")
-                val msgArr = JsonArray()
-                for (m in messages) {
-                    msgArr.add(JsonObject().apply {
-                        addProperty("role", m.role)
-                        add("content", JsonArray().apply {
-                            add(JsonObject().apply {
-                                addProperty("type", "text")
-                                addProperty("text", m.text)
-                            })
-                        })
-                    })
-                }
-                val payload = JsonObject().apply {
-                    addProperty("model", req.modelId)
-                    addProperty("max_tokens", 8192)
-                    addProperty("stream", true)
-                    if (useOAuth) {
-                        add("system", JsonArray().apply {
-                            add(JsonObject().apply {
-                                addProperty("type", "text")
-                                addProperty("text", "You are Claude Code, Anthropic's CLI for Claude.")
-                            })
-                            if (req.systemPrompt.isNotBlank()) {
-                                add(JsonObject().apply {
-                                    addProperty("type", "text")
-                                    addProperty("text", req.systemPrompt)
-                                })
-                            }
-                        })
-                    } else {
-                        addProperty("system", req.systemPrompt)
-                    }
-                    add("messages", msgArr)
-                }
-                body = gson.toJson(payload)
+                body = ProviderPayloads.buildClaudeBody(req.modelId, req.systemPrompt, messages, req.images, useOAuth)
                 url = "https://api.anthropic.com/v1/messages"
                 headers["anthropic-version"] = "2023-06-01"
                 if (useOAuth) {
@@ -203,28 +148,6 @@ class NetworkProviderClients(
 
             ProviderId.GEMINI -> {
                 val messages = Transcript.normalizeAlternating(req.messages, "model")
-                val contents = JsonArray()
-                for (m in messages) {
-                    contents.add(JsonObject().apply {
-                        addProperty("role", m.role)
-                        add("parts", JsonArray().apply {
-                            add(JsonObject().apply { addProperty("text", m.text) })
-                        })
-                    })
-                }
-                val genConfig = JsonObject().apply { addProperty("maxOutputTokens", 8192) }
-                val vertexReq = JsonObject().apply {
-                    add("contents", contents)
-                    if (req.systemPrompt.isNotBlank()) {
-                        add("systemInstruction", JsonObject().apply {
-                            addProperty("role", "user")
-                            add("parts", JsonArray().apply {
-                                add(JsonObject().apply { addProperty("text", req.systemPrompt) })
-                            })
-                        })
-                    }
-                    add("generationConfig", genConfig)
-                }
                 val modelClean = req.modelId.removePrefix("models/")
                 if (useOAuth) {
                     var token = oauth.validAccessToken(provider, forceRefresh = forceRefresh)
@@ -239,7 +162,7 @@ class NetworkProviderClients(
                         addProperty("model", modelClean)
                         addProperty("project", projectId)
                         addProperty("user_prompt_id", UUID.randomUUID().toString())
-                        add("request", vertexReq)
+                        add("request", ProviderPayloads.buildGeminiInnerRequest(req.systemPrompt, messages, req.images))
                     })
                     headers["Authorization"] = "Bearer $token"
                     headers["User-Agent"] = "GeminiCLI/1.0.0"
@@ -247,7 +170,7 @@ class NetworkProviderClients(
                     val key = credentials.loadApiKey(provider)?.takeIf { it.isNotBlank() }
                         ?: throw IllegalStateException("Gemini API key not set. Add it in Connections.")
                     url = "https://generativelanguage.googleapis.com/v1beta/models/$modelClean:streamGenerateContent?alt=sse"
-                    body = gson.toJson(vertexReq)
+                    body = gson.toJson(ProviderPayloads.buildGeminiInnerRequest(req.systemPrompt, messages, req.images))
                     headers["x-goog-api-key"] = key
                 }
             }

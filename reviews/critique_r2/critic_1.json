@@ -1,0 +1,64 @@
+{
+  "lens": "design-materialglass",
+  "design": 7.2,
+  "usability": 6.5,
+  "works": 8.0,
+  "slop_level": 3.0,
+  "summary": "A disciplined native M3 Expressive + MaterialGlass shell with real tonal surfaces, glass kept on floating chrome, a fitting custom prism mark, and strong streaming/blind-mode feedback backed by 22 passing unit tests. However, the default 3-up portrait view squeezes prose into ~96dp-wide columns at 12sp with only ~40% of screen height left for answers, the Insights action simultaneously renders an inline strip and a modal sheet, touch targets drop to 24–38dp, and heavy primaryContainer mint tinting plus star/terminal icon collisions blunt the otherwise clean visual craft.",
+  "strengths": [
+    "Correct MaterialGlass placement discipline: real .glass/GlassPill surfaces are reserved for fixed chrome (top bar, lens bar, composer, Done button) while answer cards use opaque scheme.surfaceContainer tonal surfaces with 22.dp rounded corners and clean 0.5.dp dividers — content never sits on refracted glass.",
+    "Cohesive Material You TonalSpot pipeline (materialkolor DynamicMaterialExpressiveTheme with animate=true and MotionScheme.expressive()), consistent pill/stadium shapes (52/26 top bar, 48/24 lens bar), and a bespoke geometric PrismLogo whose prism-and-three-rays metaphor fits the three-model product.",
+    "Excellent streaming and blind-mode state feedback: live per-lane timers, LinearWavyProgressIndicator tracks, inline text cursors, aggregate subtitle ('2 streaming · 1 done'), clear A/B/C tertiary badges with one-tap reveal, and matching per-lane plus global stop buttons.",
+    "Strong reachability and Connect fundamentals: thumb-level All/provider focus lens with spring-animated indicator, per-lane copy, labeled icon+text action chips, and a Connect flow with clear primary OAuth CTAs, collapsible password-masked API-key fallback with domain hints, disconnect confirmation dialog, and Include-in-next-question switches."
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "where": "R21Compare.kt:466–620, GlassStudio.kt:259–370 (triptych branch + bottom stack)",
+      "problem": "Core comparison ergonomics are weak on a portrait phone. Three equal columns leave only ~96dp of text measure after 8dp/6dp padding at 12sp/17sp type (CompactMarkdown), producing 2–4 words per line and awkward wraps ('long-/term'). Meanwhile the top bar + prompt card plus a four-tier bottom stack (utility chips + lens bar + two-row ~100dp composer with decorative 'Markdown · 1:1 context' line) leave only ~400dp (~40% of the 2400px frame) for answer height. The horizontal utility row silently clips 'Export .md' and 'Style: Balanced' off the right edge with no fade, and AuroraLensBar still renders on the empty hero where tapping a model tab only moves the pill over unchanged hero content.",
+      "fix": "Make Focus lens a first-class reading mode (swipe left/right between focused models with a slim 3-model summary strip, or default to a swipeable pager on narrow widths and reserve 3-up for tablets/landscape). Slim the composer to one input row + attach/send (move image/mic/templates into a compact row without the 9.5sp caption) and collapse secondary actions (Export, Style preset) into an overflow or single compact bar with end-fade. Hide AuroraLensBar when showEmpty is true."
+    },
+    {
+      "severity": "high",
+      "where": "R21Compare.kt:477–500 + FeatureSheets.kt:99–101, 222–231 (insightsOpen)",
+      "problem": "Tapping 'Insights' sets features.insightsOpen = true, which simultaneously opens the modal InsightsSheet in StudioSheets AND renders an inline InsightsStrip above the triptych inside CompareR21's heightIn(max = 172.dp) container. This is directly visible in sheet_insights.png, where duplicate 'Common ground' / 'Unique to each response' UI renders dimly behind the scrim and compresses the answer columns into a sliver. Worse, InsightsSheet also bundles RoundStatsCard, duplicating the separate 'Stats' chip (which renders RoundStatsCard inline via statsExpanded), and AnswerInsights.phrases() mixes overlapping unigrams and bigrams ('small cli' alongside 'small', 'direct' and 'direct take') plus boilerplate words like 'take' — producing tautological chips.",
+      "fix": "Decouple the flags: keep Insights exclusively in the modal sheet (remove insightsOpen from CompareR21's inline branch and remove InsightsStrip from that branch entirely). Separate Stats from Insights so InsightsSheet does not silently embed RoundStatsCard (or merge both into one explicit 'Round summary' destination). In AnswerInsights, deduplicate phrases contained within already-selected bigrams and extend boilerplate stopwords ('take', 'direct', 'honest', 'summary', 'starting')."
+    },
+    {
+      "severity": "medium",
+      "where": "R21Compare.kt:815–925 (AuroraPane header), GlassStudio.kt:189–214 (StudioIconAction)",
+      "problem": "Touch targets fall well below Material's 48x48dp minimum throughout high-frequency controls: lane stop buttons are 28.dp circles, copy buttons are 32.dp boxes, the blind-reveal badge is a 24.dp click target, StudioIconAction (top bar, lane vote/TTS actions) is 38.dp, and AuroraActionChip/model chips are 34.dp tall. Simultaneously lane header metadata uses 8.5sp mono text ('486 tok') and 9.5sp status lines, and in streaming/focused states model strings ellipsize ('Claude Sonnet…', 'Gemini Pro La…') while loud solid dark-green stop circles dominate the headers.",
+      "fix": "Wrap interactive icons in minimum 48x48dp click targets (use Material IconButton or padded Box with sizeIn(minWidth = 48.dp, minHeight = 48.dp) while keeping 18–20dp glyphs) and raise chips to 40–48dp touch height. Consolidate lane headers to provider name + one readable >=10.5sp status/meta line, move token counts into focus view or Stats, and use smaller tonal stop buttons that don't crowd out the model label."
+    },
+    {
+      "severity": "medium",
+      "where": "MarkdownText.kt:283–315 + FeatureSheets.kt:178–188 (Judge result table)",
+      "problem": "In sheet_judge_result.png the 5-column scoring table is clipped hard at the right edge: the header reads 'O…' and Overall cells render '8/' and '9/'. MarkdownText uses fixed colWidth (78.dp for >=5 columns, ~390.dp total inside ~320.dp content width) inside Modifier.horizontalScroll with no scrollbar, edge fade, or other cue that horizontal scrolling is possible — and it sits inside a nested verticalScroll sheet. Separately, Judge is only reachable via an unlabeled solid Star icon in the top bar, which collides with the Star icons used for Best answer and Pin.",
+      "fix": "Render judge scores with a purpose-built compact grid whose numeric columns are sized to fit (e.g. flexible weight columns with short headers 'Acc.', 'Use.', 'Clar.', 'Total' that fit without horizontal scrolling) or provide an explicit horizontal scroll indicator and edge fade. Give Judge a distinct icon (e.g. balance/scale or AutoAwesome-with-badge) and label so Star means Best/Pin only."
+    },
+    {
+      "severity": "medium",
+      "where": "R21Compare.kt:245–362 (top bar actions + overflow menu)",
+      "problem": "Icon metaphors and state controls are inconsistent: 'ABC' is raw 10sp monospace text, 'Aa' cycles four font sizes blindly (active primary tint only indicates 'not default index 1', never which size is selected), overflow menu uses BookmarkBorder for History (while HistorySheet uses Star for pin), Tune for 'Haptics: on' as a plain text toggle rather than a trailing Switch, and Terminal (a command-prompt glyph) for Export .md — a mismatch repeated on the 'Export .md' action chip. On the prompt card, conversationTitle ('Rust or Go for LAN sync') appears as a tiny low-contrast eyebrow above the truncated bold prompt ending in 'ov...', while live_done.png drops the title and shows only the ellipsis-truncated question.",
+      "fix": "Use semantic icons (VisibilityOff or a 'Blind' labeled pill for blind mode, History icon for History, FileDownload/ShareArrow for export, Gavel/Scale or AutoAwesome for Judge). Make 'Aa' open a small popup menu with explicit S/M/L/XL radio options showing the current selection, and use a Switch in the Haptics menu row. Keep prompt title logic consistent (always show a single clean eyebrow or just the prompt with its expand chevron, never a redundant prefix-matched title)."
+    },
+    {
+      "severity": "medium",
+      "where": "R21Connect.kt:150, 180–196, 283–320 (Connect ordering, bottom Done bar, action row)",
+      "problem": "connections.sortedBy { it.isConnected } reorders cards whenever a provider connects or disconnects, so returning from OAuth finds the card you just acted on jumping down the list. Connect also provides two duplicate exit affordances (top-left glass back circle and a full-width 52.dp glass 'Done' pill calling the same onBackFromConnect), and connected cards pack 'Test', 'Custom ID', 'API key' and 'Disconnect' into a single spacedBy(0.dp) text-button row with 40.dp heights, causing uneven gaps against the right-aligned red Disconnect (final_connect.png). In final_connect.png the disconnected Gemini card is placed first, which helps first-run setup but changes position after connecting.",
+      "fix": "Use a fixed provider order (ChatGPT, Claude, Gemini) with a subtle highlight or 'Connect' status badge on unconnected providers instead of list re-sorting. Remove the redundant full-width Done pill and rely on the top back button plus system back gesture, freeing vertical space. Use standard FilterChip components for model selection and tidy secondary actions into evenly spaced tonal buttons or an overflow menu."
+    },
+    {
+      "severity": "low",
+      "where": "GlassStudio.kt:134–214, 272–340 (GlassTopBar, StudioIconAction, GlassComposer); R21Shared.kt:44–81",
+      "problem": "MaterialGlass craft is strong on outer containers (GlassPill implements PressShape morph + 1.12x scale + no ripple per motion.md) but stops at the inner controls: StudioIconAction uses standard ripple indication and fixed circles, with no squish/morph or neighbor physics. Visually, every glass container uses primaryContainer tint at 0.62–0.74 alpha over StudioBackdrop's green/tertiary radial washes and AuroraVeil's diagonal beams, flattening separation so top bar, lens bar and composer read as near-identical pale-mint frosted capsules and refraction has little busy backdrop contrast to bend against.",
+      "fix": "Use neutral container glass tints (surfaceContainer/surface at ~0.65–0.75 alpha) for resting chrome and reserve primary/primaryContainer accent for the active selected pill or emphasized FAB per appearance.md's container-vs-accent rule. Bring inner toolbar buttons onto the same PressShape corner-morph/scale non-ripple interaction (or at least indication=null press scale) and keep a busier backdrop/content visible near glass edges so AGSL refraction reads."
+    },
+    {
+      "severity": "low",
+      "where": "reviews/critique_r2/screenshots/sheet_history.png + EVIDENCE_INDEX.md",
+      "problem": "Evidence-pack gap for Feature 15 (History): sheet_history.png is byte-identical to connect_real.png (SHA-256 6a36b999… matches exactly) and is omitted from EVIDENCE_INDEX.md's screenshot list — it shows the Connections screen with no sheet open. Code wiring is present (R21Compare.kt onToggleHistory -> vm.toggleHistory() -> features.historyOpen -> HistorySheet in StudioSheets), so this looks like a capture-script miss (or capture taken after dismissal/navigation to Connect) rather than proof History is broken, but History's search, pin, rename, and delete-confirmation UI has zero visual verification in this pack.",
+      "fix": "Re-capture the live MainActivity History sheet after tapping overflow > History on a state with saved conversations (and seeded pinned/renamed items plus the delete confirmation dialog), and assert the screenshot differs from the prior frame before packaging review evidence."
+    }
+  ]
+}

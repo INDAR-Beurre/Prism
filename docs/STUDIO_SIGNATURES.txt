@@ -1,0 +1,221 @@
+=== app/src/main/java/app/prism/ui/studio/GlassStudio.kt ===
+fun StudioBackdrop(
+    modifier: Modifier = Modifier,
+    dotAlpha: Float = 0.055f,
+    washAlpha: Float = 0.16f,
+) {
+
+fun GlassScope.GlassTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    tintAlpha: Float = 0.68f,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+
+fun StudioIconAction(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+    active: Boolean = false,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable () -> Unit,
+) {
+
+fun PresetChipRow(
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+
+fun GlassScope.GlassComposer(
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    streaming: Boolean,
+    placeholder: String,
+    images: List<ImageAttachmentUi>,
+    onRemoveImage: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    onPickImages: () -> Unit,
+    onVoice: () -> Unit,
+    onTemplates: () -> Unit,
+    modifier: Modifier = Modifier,
+    tintAlpha: Float = 0.74f,
+    showPresets: Boolean = true,
+    preset: String = "balanced",
+    onSelectPreset: (String) -> Unit = {},
+) {
+
+fun GlassScope.GlassSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    counts: Map<ProviderId, Int>,
+    blindMode: Boolean,
+    labels: Map<ProviderId, String>,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+
+fun LaneActionRow(
+    lane: LaneUi,
+    blindMode: Boolean,
+    labels: Map<ProviderId, String>,
+    speaking: Boolean,
+    callbacks: VariantCallbacks,
+    fx: FeatureCallbacks,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+
+fun StudioEmptyHero(
+    modifier: Modifier = Modifier,
+    demoMode: Boolean,
+    onStarterClick: (String) -> Unit,
+    onOpenTemplates: () -> Unit,
+    onToggleBlind: () -> Unit,
+    blindMode: Boolean,
+) {
+
+fun RoundStatsCard(lanes: List<LaneUi>, blindMode: Boolean, labels: Map<ProviderId, String>, modifier: Modifier = Modifier) {
+
+fun InsightsStrip(lanes: List<LaneUi>, blindMode: Boolean, labels: Map<ProviderId, String>, modifier: Modifier = Modifier) {
+
+=== app/src/main/java/app/prism/ui/studio/FeatureSheets.kt ===
+fun StudioSheets(data: VariantData, callbacks: VariantCallbacks) {
+
+fun JudgeSheet(features: FeatureUiState, data: VariantData, callbacks: VariantCallbacks, fx: FeatureCallbacks) {
+
+fun InsightsSheet(lanes: List<app.prism.core.model.LaneUi>, blindMode: Boolean, labels: Map<ProviderId, String>, fx: FeatureCallbacks) {
+
+fun TemplatesSheet(templates: List<app.prism.core.features.PromptTemplate>, fx: FeatureCallbacks) {
+
+fun HistorySheet(history: List<ChatSummary>, allHistory: List<ChatSummary>, currentChatId: String?, features: FeatureUiState, fx: FeatureCallbacks) {
+
+fun EditPromptSheet(initialPrompt: String, contextMemory: Boolean, fx: FeatureCallbacks) {
+
+=== app/src/main/java/app/prism/ui/studio/PrismBrand.kt ===
+fun PrismLogo(
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+    beamColor: Color = MaterialTheme.colorScheme.onSurface,
+    colorPrimary: Color = MaterialTheme.colorScheme.primary,
+    colorSecondary: Color = MaterialTheme.colorScheme.secondary,
+    colorTertiary: Color = MaterialTheme.colorScheme.tertiary,
+) {
+
+=== app/src/main/java/app/prism/ui/variant/VariantContract.kt ===
+data class TurnData(
+    val id: String,
+    val prompt: String,
+    val lanes: List<LaneUi>,
+)
+
+data class JudgeUiState(
+    val open: Boolean = false,
+    val running: Boolean = false,
+    val text: String = "",
+    val isDemo: Boolean = false,
+    val judgeLabel: String = "",
+    val error: String? = null,
+)
+
+data class ImageAttachmentUi(
+    val id: String,
+    val thumb: ImageBitmap,
+)
+
+data class FeatureUiState(
+    val blindMode: Boolean = false,
+    val blindLabels: Map<ProviderId, String> = mapOf(
+        ProviderId.CHATGPT to "A",
+        ProviderId.CLAUDE to "B",
+        ProviderId.GEMINI to "C",
+    ),
+    val draft: String = "",
+    val promptPreset: String = "balanced",
+    val fontScaleIndex: Int = 1,
+    val searchOpen: Boolean = false,
+    val searchQuery: String = "",
+    val searchCounts: Map<ProviderId, Int> = emptyMap(),
+    val contextMemory: Boolean = true,
+    val syncScroll: Boolean = false,
+    val hapticsEnabled: Boolean = true,
+    val statsExpanded: Boolean = false,
+    val insightsOpen: Boolean = false,
+    val judge: JudgeUiState = JudgeUiState(),
+    val speakingProvider: ProviderId? = null,
+    val attachedImages: List<ImageAttachmentUi> = emptyList(),
+    val usageStats: Map<ProviderId, ProviderUsage> = emptyMap(),
+    val templatesOpen: Boolean = false,
+    val historyOpen: Boolean = false,
+    val editPromptOpen: Boolean = false,
+    val historyQuery: String = "",
+
+fun fontScaleMultiplier(index: Int): Float = when (index.coerceIn(0, 3)) {
+
+data class FeatureCallbacks(
+    val onDraftChange: (String) -> Unit = {},
+    val onToggleBlind: () -> Unit = {},
+    val onRevealBlind: () -> Unit = {},
+    val onOpenJudge: () -> Unit = {},
+    val onCloseJudge: () -> Unit = {},
+    val onRunJudge: (ProviderId?) -> Unit = {},
+    val onToggleInsights: () -> Unit = {},
+    val onVote: (ProviderId, Int) -> Unit = { _, _ -> },
+    val onVoteBest: (ProviderId) -> Unit = {},
+    val onSpeak: (ProviderId) -> Unit = {},
+    val onShare: (ProviderId?) -> Unit = {},
+    val onExportFile: () -> Unit = {},
+    val onRewriteLane: (ProviderId, String) -> Unit = { _, _ -> },
+    val onSelectPreset: (String) -> Unit = {},
+    val onFontScaleChange: (Int) -> Unit = {},
+    val onToggleSearch: () -> Unit = {},
+    val onSearchChange: (String) -> Unit = {},
+    val onPickImages: () -> Unit = {},
+    val onRemoveImage: (String) -> Unit = {},
+    val onVoiceInput: () -> Unit = {},
+    val onToggleTemplates: () -> Unit = {},
+    val onUseTemplate: (String) -> Unit = {},
+    val onSaveTemplate: (String, String) -> Unit = { _, _ -> },
+    val onDeleteTemplate: (String) -> Unit = {},
+    val onToggleHistory: () -> Unit = {},
+
+data class VariantData(
+    val page: VariantPage = VariantPage.Compare,
+    val conversationTitle: String = "",
+    val prompt: String = "",
+    val lanes: List<LaneUi> = emptyList(),
+    val connections: List<ProviderConnection> = emptyList(),
+    val streaming: Boolean = false,
+    val themeSeedIndex: Int = 1,
+    val demoMode: Boolean = false,
+    val turns: List<TurnData> = emptyList(),
+    val enabledProviders: Set<ProviderId> = ProviderId.entries.toSet(),
+    val features: FeatureUiState = FeatureUiState(),
+    val templates: List<app.prism.core.features.PromptTemplate> = emptyList(),
+    val history: List<app.prism.data.store.ChatSummary> = emptyList(),
+    val currentChatId: String? = null,
+)
+
+data class VariantCallbacks(
+    val onSend: (String) -> Unit = {},
+    val onStopAll: () -> Unit = {},
+    val onStopLane: (ProviderId) -> Unit = {},
+    val onRetryLane: (ProviderId) -> Unit = {},
+    val onCopy: (String) -> Unit = {},
+    val onOpenConnect: () -> Unit = {},
+    val onBackFromConnect: () -> Unit = {},
+    val onNewChat: () -> Unit = {},
+    val onSignInOAuth: (ProviderId) -> Unit = {},
+    val onSaveApiKey: (ProviderId, String) -> Unit = { _, _ -> },
+    val onDisconnect: (ProviderId) -> Unit = {},
+    val onModelChange: (ProviderId, String) -> Unit = { _, _ -> },
+    val onToggleLaneEnabled: (ProviderId, Boolean) -> Unit = { _, _ -> },
+    val onToggleDarkTheme: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
+    val onTestConnection: (ProviderId) -> Unit = {},
+    val onDemoModeChange: (Boolean) -> Unit = {},
+    val fx: FeatureCallbacks = FeatureCallbacks(),
+)

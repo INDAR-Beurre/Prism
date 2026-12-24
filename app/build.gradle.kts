@@ -27,9 +27,9 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", "\"${prismProp("PRISM_GOOGLE_OAUTH_CLIENT_ID")}\"")
         buildConfigField("String", "GOOGLE_OAUTH_CLIENT_SECRET", "\"${prismProp("PRISM_GOOGLE_OAUTH_CLIENT_SECRET")}\"")
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {

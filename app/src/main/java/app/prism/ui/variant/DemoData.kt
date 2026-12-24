@@ -164,6 +164,15 @@ For the first version, skip discovery, skip encryption on trusted home Wi-Fi, an
         streaming = true,
     )
 
+    fun hero(): VariantData = VariantData(
+        page = VariantPage.Compare,
+        conversationTitle = "",
+        prompt = "",
+        lanes = emptyList(),
+        connections = connections(mixed = false),
+        streaming = false,
+    )
+
     fun connect(): VariantData = VariantData(
         page = VariantPage.Connect,
         conversationTitle = "Rust or Go for LAN sync",

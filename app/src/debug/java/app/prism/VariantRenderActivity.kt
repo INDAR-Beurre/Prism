@@ -41,6 +41,7 @@ class VariantRenderActivity : ComponentActivity() {
                         val data: VariantData = when (scenario) {
                             "stream" -> DemoData.streaming()
                             "connect" -> DemoData.connect()
+                            "hero" -> DemoData.hero()
                             else -> DemoData.compare()
                         }
                         entry.Content(

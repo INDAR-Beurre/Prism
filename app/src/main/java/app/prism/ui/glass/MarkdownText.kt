@@ -172,10 +172,25 @@ fun MarkdownText(
     onCopyCode: ((String) -> Unit)? = null,
     color: Color = MaterialTheme.colorScheme.onSurface,
     showCursor: Boolean = false,
+    highlightQuery: String = "",
+    fontScale: Float = 1f,
 ) {
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    if (fontScale != 1f) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density, baseDensity.fontScale * fontScale),
+        ) {
+            MarkdownText(markdown, modifier, onCopyCode, color, showCursor, highlightQuery, 1f)
+        }
+        return
+    }
     val blocks = remember(markdown) { parseBlocks(markdown) }
     val codeBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
     val accent = MaterialTheme.colorScheme.primary
+    val markBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
+    val markFg = MaterialTheme.colorScheme.onSurface
+    fun hl(a: AnnotatedString): AnnotatedString =
+        if (highlightQuery.isBlank()) a else app.prism.core.features.SearchHighlighter.highlight(a, highlightQuery, markBg, markFg)
 
     SelectionContainer(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -188,13 +203,13 @@ fun MarkdownText(
                             else -> MaterialTheme.typography.titleSmall
                         }
                         Text(
-                            text = buildInline(b.text, codeBg, accent),
+                            text = hl(buildInline(b.text, codeBg, accent)),
                             style = style.copy(fontWeight = FontWeight.Bold),
                             color = color,
                         )
                     }
                     is MdBlock.Para -> Text(
-                        text = buildInline(b.text + if (showCursor) " ▍" else "", codeBg, accent),
+                        text = hl(buildInline(b.text + if (showCursor) " ▍" else "", codeBg, accent)),
                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
                         color = color,
                     )
@@ -206,7 +221,7 @@ fun MarkdownText(
                             modifier = Modifier.width(if (b.number != null) 24.dp else 18.dp),
                         )
                         Text(
-                            text = buildInline(b.text, codeBg, accent),
+                            text = hl(buildInline(b.text, codeBg, accent)),
                             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
                             color = color,
                             modifier = Modifier.weight(1f),
@@ -217,7 +232,7 @@ fun MarkdownText(
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
-                            text = buildInline(b.text, codeBg, accent),
+                            text = hl(buildInline(b.text, codeBg, accent)),
                             style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -270,15 +285,21 @@ fun MarkdownText(
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
+                        val colCount = maxOf(b.header.size, b.rows.maxOfOrNull { it.size } ?: 1)
+                        val fits = colCount <= 5
+                        val colWidth = when (colCount) { 1 -> 240.dp; 2 -> 150.dp; 3 -> 108.dp; 4 -> 86.dp; else -> 74.dp }
+                        val cellMod = if (fits) Modifier.weight(1f).padding(2.dp) else Modifier.width(colWidth).padding(3.dp)
+                        val cellFont = if (fits && colCount >= 5) 10.5.sp else 12.sp
+                        Column(modifier = (if (fits) Modifier else Modifier.horizontalScroll(rememberScrollState())).padding(8.dp)) {
                             Row {
                                 b.header.forEach { h ->
                                     Text(
                                         text = h,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
+                                        fontSize = cellFont,
                                         color = color,
-                                        modifier = Modifier.weight(1f).padding(3.dp),
+                                        maxLines = 2,
+                                        modifier = cellMod,
                                     )
                                 }
                             }
@@ -289,10 +310,10 @@ fun MarkdownText(
                                         Text(
                                             text = buildInline(cell, codeBg, accent),
                                             fontWeight = if (idx == 0) FontWeight.Medium else FontWeight.Normal,
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
+                                            fontSize = cellFont,
+                                            lineHeight = (cellFont.value * 1.3f).sp,
                                             color = if (idx == 0) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f).padding(3.dp),
+                                            modifier = cellMod,
                                         )
                                     }
                                 }

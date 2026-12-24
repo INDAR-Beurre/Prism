@@ -16,6 +16,8 @@ data class PersistedLane(
     val tokensOut: Int,
     val authLabel: String = "",
     val errorMessage: String? = null,
+    val vote: Int = 0,
+    val isBest: Boolean = false,
 )
 
 data class PersistedTurn(
@@ -31,9 +33,10 @@ data class PersistedChat(
     val createdAtMs: Long,
     val updatedAtMs: Long,
     val turns: List<PersistedTurn>,
+    val pinned: Boolean = false,
 )
 
-data class ChatSummary(val id: String, val title: String, val updatedAtMs: Long, val turnCount: Int)
+data class ChatSummary(val id: String, val title: String, val updatedAtMs: Long, val turnCount: Int, val pinned: Boolean = false)
 
 /** Atomic JSON-on-disk chat history store in app-internal storage. */
 class ConversationStore(context: Context) {
@@ -45,10 +48,10 @@ class ConversationStore(context: Context) {
             .mapNotNull { f ->
                 runCatching {
                     val chat = gson.fromJson(f.readText(), PersistedChat::class.java)
-                    ChatSummary(chat.id, chat.title, chat.updatedAtMs, chat.turns.size)
+                    ChatSummary(chat.id, chat.title, chat.updatedAtMs, chat.turns.size, chat.pinned == true)
                 }.getOrNull()
             }
-            .sortedByDescending { it.updatedAtMs }
+            .sortedWith(compareByDescending<ChatSummary> { it.pinned == true }.thenByDescending { it.updatedAtMs })
 
     fun load(id: String): PersistedChat? {
         val f = File(dir, "$id.json")
@@ -66,5 +69,28 @@ class ConversationStore(context: Context) {
 
     fun delete(id: String) {
         File(dir, "$id.json").delete()
+    }
+
+    fun search(query: String): List<ChatSummary> {
+        val q = query.trim().ifBlank { return listSummaries() }
+        return listSummaries().filter { summary ->
+            if (summary.title.contains(q, ignoreCase = true)) return@filter true
+            val chat = load(summary.id) ?: return@filter false
+            chat.turns.any { t ->
+                t.prompt.contains(q, ignoreCase = true) || t.lanes.any { l -> l.text.contains(q, ignoreCase = true) }
+            }
+        }
+    }
+
+    fun setPinned(id: String, pinned: Boolean) {
+        val chat = load(id) ?: return
+        save(chat.copy(pinned = pinned, updatedAtMs = chat.updatedAtMs))
+    }
+
+    fun rename(id: String, newTitle: String) {
+        val t = newTitle.trim()
+        if (t.isBlank()) return
+        val chat = load(id) ?: return
+        save(chat.copy(title = t))
     }
 }

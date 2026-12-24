@@ -45,3 +45,39 @@ Raw ballots are on disk in `reviews/critique_round1/critic_{1,2,3}.json` and `re
   - Unauthenticated probes to Codex Responses, OpenAI Responses, Anthropic Messages, Code Assist, AI Studio, and Google/Claude token endpoints all returned authentic provider-native responses (confirming endpoints/paths are live).
   - Final minified release APK tested on emulator: cold start `TotalTime` ≈ 2.7s, all 3 demo streams completed, and stopped/completed conversations restored after `force-stop` (proving R8 Gson keeps work).
 - **What cannot be verified here:** a successful end-to-end paid ChatGPT/Claude/Google login and subscription answer stream requires your personal account credentials, which no automated critic has. OAuth consent pages and token endpoints are real and reachable; subscription OAuth also relies on vendor CLI client contracts (`codex_cli_rs`, Claude Code OAuth beta, Google Code Assist), which vendors can rate-limit or change policy on. Standard API keys remain a first-class per-provider option inside the app, and `Test connection` checks them live.
+
+---
+
+# Prism 2.0 — Round-2 Blind Tournament & Fresh Critique Panel
+
+## Round-2 blind tournament (6 new DeepSeek V4.1 Flash 1214 variations × 6 new zero-context blind judges)
+Six new variations were built in parallel on DeepSeek V4.1 Flash 1214 (routing group) using the Prism 2.0 Studio component library and full 20-feature contract, rendered on a real Android 14 emulator (hardware GPU) across 4 scenarios each (done / streaming / Connect / hero = 24 screenshots per judge, per-judge shuffled labels A–F):
+- r2_1 Aurora Glass Studio — **winner, 6–0 unanimous**, avg overall **8.5**, design 8.5, usability 8.17, slop-freedom 8.17
+- r2_6 Atelier Minimal — 2nd, avg overall 7.0
+- r2_2 Broadsheet 2.0 — 3rd, 6.67
+- r2_3 Command Deck — 4th, 5.83
+- r2_4 Bento Prism 2.0 — 5th, 5.33
+- r2_5 Living Glass Ribbons 2.0 — 6th, 4.67
+Full ballots: `reviews/blind_round2/RESULTS.md`. The final app is built on r2_1 with all judge-cited fixes applied (3-line non-truncated metadata headers, streaming-aware subtitle, borderless copy, softer scrollbars, collapsible style presets to slim the bottom dock, Connect ordering + inline actions + decimal model names, hidden prompt card on pristine hero).
+
+## Prism 2.0 fresh critic panel (4 independent zero-context sub-agents)
+| Critic | Lens | Design | Usability | Works | AI slop level (1 = none) |
+|---|---|---|---|---|---|
+| Critic 1 | Design & MaterialGlass | 7.2 | 6.5 | 8.0 | 3.0 |
+| Critic 2 | Usability & Flows | 7.8 | 6.3 | 6.8 | 3.2 |
+| Critic 3 | AI Slop Hunter | 8.4 | 7.8 | 8.6 | 1.7 |
+| Critic 4 | Hands-on Functional QA (adb) | 8.4 | 7.3 | 8.0 | 2.2 |
+| **Mean** | — | **7.95** | **6.97** | **7.85** | **2.52** |
+
+Raw reports: `reviews/critique_r2/critic_{1..4}.json`. AI Slop Hunter verdict: "classic AI slop is nearly absent" (slop 1.7); hands-on QA verified demo streaming, blind mode + reveal, Judge sheet, Insights, Templates (curated + custom), per-lane search counts, votes/Best persisted across `force-stop`, Share chooser, TTS state, Focus rewrites, immersive mode, edit/fork, Connect password-masked API key, Demo/Haptics switches, and 22 genuine unit tests.
+
+### Fixes applied after the Round-2 critic panel (all verified by rebuild + 23/23 tests + emulator captures)
+- **Insights single-surface + deduplicated terms**: removed inline InsightsStrip duplicate (sheet only), removed RoundStatsCard from InsightsSheet, dropped topic words from stopwords, deduplicated unigrams subsumed by bigrams, renamed to "Shared terms" / "Distinctive terms".
+- **Judge table fit + no nested cards**: Markdown tables ≤5 columns now use weighted columns with compact font so all 5 scores fit on-screen; Judge result no longer wrapped in an outer Surface card; demo judge scores are derived from observable text features (code fences, tables, lists, length) instead of index parity, with an explicit illustrative-only disclaimer and content-derived commentary.
+- **Turn-history action sync**: `selectedTurnId` hoisted into ViewModel state; Judge, Share, Export `.md`, and search counts operate on the displayed turn; blind labels derive deterministically from the viewed turn's id.
+- **History flow**: `openChat`/`newChat` close the History sheet; search query updates synchronously on the main thread with a debounced cancellable disk scan.
+- **Vote logic & blind integrity**: thumb-up/down now sets explicit target state (no two-tap switch); blind single-answer export omits the model ID footer; blind reveal is session-only (does not flip saved preference).
+- **Touch/type/controls**: larger icon action targets (42dp), larger masthead stop/copy/blind badge targets, metadata raised to 10–10.5sp, Aa replaced by S/M/L/XL dropdown menu, prompt chevron clickable, BackHandler collapses Focus/immersive before exiting, Rewrite jobs cancelled on stop/new send.
+- **Connect**: model chips + Test connection now visible for disconnected providers too; decimal model names (`Claude Sonnet 5.5`) fixed.
+- **Demo rewrite bug** (caught live by QA critic): Shorter/Simpler/More detail now emit genuinely shorter/simpler/expanded sample bodies using the original user question as topic, never echoing the instruction; covered by new unit test.
+- **Craft cleanup**: removed decorative AuroraHairline, removed faint "Markdown · 1:1 context" micro-caption, removed numeric ordinals on starter prompts, stronger search highlight contrast, hidden lens bar on pristine hero, streaming pushes coalesced to 180 ms, demo mastheads show `Demo` / `sample` without truncation.

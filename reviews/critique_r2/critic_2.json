@@ -1,0 +1,64 @@
+{
+  "lens": "usability-ux",
+  "design": 7.8,
+  "usability": 6.3,
+  "works": 6.8,
+  "slop_level": 3.2,
+  "summary": "Visually cohesive MaterialGlass shell with genuine wiring behind all 20 features and refreshingly non-hype copy. However, portrait triptych readability (12sp text in ~110dp columns) and widespread sub-48dp targets hurt daily use, while real flow bugs undermine trust: Insights renders twice from one flag, History never closes after opening a chat and lags on disk-bound search, prior-turn browsing desyncs Judge/Share/blind labels, and demo 'insights'/'judge' outputs substitute keyword n-grams and canned 8/9 scores for real comparison value.",
+  "strengths": [
+    "Calm, coherent Aurora Glass Studio visual system: real MaterialGlass floating chrome over opaque tonal reading surfaces respects glass rules, with a distinctive Prism logo and consistent tonal hierarchy.",
+    "Core send/stream/stop flow is solid and honest: per-lane Stop buttons, global Stop, friendly mapped network/auth error copy ('Rate limit...', 'Model not found...'), and clear 'Demo' labels on offline sample lanes.",
+    "Strong power-user building blocks in single-model Focus lens (full Markdown, copy, share, rewrite, regenerate, distraction-free mode with exit pill) and practical OCR-free tools like Photo Picker attachments, RecognizerIntent dictation and Android TTS cleanup.",
+    "Thoughtful accessibility/safety touches in places: Disconnect and Delete conversation have confirmation dialogs, blind-mode prompt/judge anonymization passes randomized A/B/C labels, and presets/pins/font size persist across restarts."
+  ],
+  "issues": [
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/ui/variants/r2_1/R21Compare.kt:493 + app/src/main/java/app/prism/ui/studio/FeatureSheets.kt:103 + app/src/main/java/app/prism/core/features/FeatureLogic.kt:46",
+      "problem": "Tapping 'Insights' sets one flag (`insightsOpen`) that simultaneously renders InsightsStrip inline above the triptych AND opens the Insights modal bottom sheet containing the exact same InsightsStrip plus RoundStatsCard. sheet_insights.png visibly shows duplicate 'Common ground' / 'Unique to each response' sections stacked behind the sheet. The underlying content is also noisy: stopwords explicitly exclude 'go', 'rust' and 'python' (blinding the analyzer to the core comparison topic), and 'Unique' lists overlapping n-gram pairs ('direct · direct take · smallest · smallest approach'), presented as 'Common ground / Unique points' rather than raw keyword overlap.",
+      "fix": "Drive a single Insights surface from `insightsOpen` (either inline expandable card OR bottom sheet, never both), and don't embed RoundStatsCard inside InsightsSheet when Stats already has its own toggle. Remove topic-bearing words ('go', 'rust', etc.) from the hardcoded stopword list, dedupe unigrams contained in emitted bigrams, and label the output honestly as 'Shared / distinctive terms' (or compute claim-level points with a model)."
+    },
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/ui/variants/r2_1/R21Compare.kt:182-184 (viewingTurnId) + PrismViewModel.kt:588 (openChat) and buildShareText/runJudge/setSearchQuery",
+      "problem": "Turn selection when browsing earlier turns via 'Turn 1 / Turn 2' chips is purely local Compose state (`viewingTurnId`), so the triptych displays `viewingPrior.lanes` while Judge (`openJudge`/`runJudge`), Share all / Export .md (`buildShareText`) and search match counts (`computeSearchCounts` on `s.lanes`) all operate on the LATEST turn's lanes — users share, export or judge a different answer than the one on screen. Blind mode compounds this: `BlindLabeler.assign` seeds labels from each new turn's random id, but prior turns are rendered with `features.blindLabels` (the latest turn's mapping), so A/B/C letters for a given provider silently change meaning when switching turns.",
+      "fix": "Hoist `selectedTurnId` into `PrismUiState` and derive a single `displayedLanes` + per-turn persisted `blindLabels` for that turn; pass `displayedLanes` to Judge, Share, Export, Search counts and triptych rendering so every action targets what is visibly displayed."
+    },
+    {
+      "severity": "high",
+      "where": "app/src/main/java/app/prism/PrismViewModel.kt:583-603 (newChat/openChat), searchHistory() + MainActivity.kt:292-293 + FeatureSheets.kt (HistorySheet OutlinedTextField)",
+      "problem": "Two broken History interactions: (1) `openChat()` and `newChat()` never set `historyOpen = false`, so tapping a saved conversation or the 'New' button loads/clears the conversation behind the still-open History bottom sheet, forcing an extra manual dismiss. (2) The History search TextField binds `value = features.historyQuery`, which `searchHistory(q)` only updates inside an uncancelled `Dispatchers.IO` coroutine AFTER `chatStore.search(q)` loads and scans every chat JSON file from disk. Typing lags behind disk IO, and fast typing races coroutines out of order, reverting the input text or showing stale results. Also `sheet_history.png` in the evidence pack actually shows the Connect screen (as does `live_streaming.png`), meaning this sheet and live streaming were not visually verified.",
+      "fix": "Set `historyOpen = false` inside `openChat` and `newChat` (or close explicitly in both callbacks). Update `historyQuery` synchronously on the main thread immediately in `onValueChange`, and drive `historyResults` through a debounced `snapshotFlow { historyQuery }.debounce(200).flatMapLatest { ... }` pipeline on IO so only the newest query applies."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/studio/GlassStudio.kt:189-207 (StudioIconAction), :435-488 (LaneActionRow) + R21Compare.kt:998-1008 (LaneActionRow placement)",
+      "problem": "Per-lane Vote/Best/TTS controls sit at the bottom of each narrow answer column, unreachable without scrolling through the whole response in 'All' view. Single-lane Share and Rewrite are buried even deeper inside Focus lens at the end of the text, with Rewrite chips only 28.dp tall. Most icon actions use `StudioIconAction` (38.dp, or 32.dp in compact mode) and the blind reveal badge is 24.dp — well below the 48.dp Android minimum. Worse, compact `LaneActionRow` lays out four 32.dp buttons (128.dp) plus a 'Best' label inside a ~97–108.dp-wide triptych content column, overflowing the card edge into the 5.dp gap/adjacent card.",
+      "fix": "Surface a compact per-lane action bar in the sticky lane header (or a single overflow/more icon per lane opening a bottom action sheet with Vote, Best, TTS, Share and Rewrite). Give all touch targets at least 48×48.dp touch area via `minimumInteractiveComponentSize()` or spacing, and ensure compact rows never exceed column width (2–3 icons max per row plus an overflow menu)."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/variants/r2_1/R21Compare.kt:750-758 (prompt chevron) and :288-305 (Aa button) + MainActivity.kt:199-202 (BackHandler)",
+      "problem": "Three small-but-frequent navigation friction points: (1) The prompt card's expand/collapse chevron sits in a plain non-clickable `Box` — only tapping the question text expands it, so tapping the chevron affordance itself does nothing. (2) The 'Aa' button blindly cycles S/M/L/XL (`(index+1)%4`) and only changes icon tint color when not on default — users cannot see or choose a specific size, and accessibility announces only 'Cycle reading text size' with no current value. (3) Android system Back only handles OAuth and Connect; pressing Back in single-model Focus lens or Immersive mode exits the app instead of collapsing back to the 3-way triptych.",
+      "fix": "Attach `onToggle` to the entire prompt header row (including chevron) with a 48.dp target; replace `Aa` with a small S/M/L/XL dropdown menu (or labeled 'Aa·M' badge) and include current size in contentDescription; add a BackHandler in CompareR21 when `immersive || focused != null` that exits immersive or collapses focus first."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/core/features/FeatureLogic.kt:132-144 (ExportFormatter.singleAnswer) + R21Compare.kt:245-260 and :820-833 + PrismViewModel.kt:675 (revealBlind), :784 (vote)",
+      "problem": "Blind mode and voting have trust/logic leaks: (1) `singleAnswer` export always appends `Model: ${lane.modelId}` at the bottom, deanonymizing the model even when blind mode formats the header as 'Model A'. (2) Tapping the tiny 24.dp letter badge on a lane calls `revealBlind()`, which turns blind mode OFF globally and persists `blind_mode=false` to SharedPreferences — one accidental tap permanently unblinds all lanes and future launches. (3) Top-bar blind toggle icon only changes 10sp text from 'ABC' to 'A/B/C', hard to parse at a glance. (4) `vote(provider, delta)` adds delta then resets to 0 if unchanged: from vote=+1, tapping thumbs-down (-1) computes nextVote=0, so a single 👎 tap from 👍 clears to neutral instead of downvoting (takes two taps to switch).",
+      "fix": "Omit `lane.modelId` from export footers whenever `blindMode` is true. Separate 'Reveal all names' into an explicit, non-persisted (session-only) action rather than binding global preference-off to the tiny badge; use a clear eye/eye-off or blindfold icon with active badge. Rewrite vote as explicit target state: `val target = delta; vote = if (l.vote == target) 0 else target`."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/variants/r2_1/R21Compare.kt:812 (12sp compact body), :531-576 (horizontal action row) + reviews/critique_r2/screenshots/final_done.png and sheet_judge_result.png",
+      "problem": "Default comparison view squeezes 12.sp Markdown into ~110.dp-wide columns (~13–15 characters per line, with 8.5.sp metadata text). In final_done.png, two-line sentences wrap into 15+ line blocks, making side-by-side synthesis exhausting on a phone. Meanwhile the action row's horizontal scroll has no edge fade or affordance, so in final_done.png 'Export .md' and 'Style: Balanced' (prompt presets) are completely off-screen and undiscoverable. In sheet_judge_result.png, the 5-column Judge score table cuts off the 'Overall' score column at the card edge with no visible cue that the table scrolls horizontally.",
+      "fix": "Offer a summary-first default (3 compact verdict cards with key takeaway + 'Read full' focus lens) or a swipeable single-model pager with model tabs for reading, keeping triptych as an explicit glance mode. Add an end-edge gradient/scroll indicator on the action chip row (and move Style presets next to the composer where prompts are written). Render Judge scores as a vertical per-model list (Model B: 9/10 overall — Accuracy 9 · Usefulness 9 · Clarity 8) instead of a 5-column table inside a padded sheet."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/PrismViewModel.kt:755-779 (buildDemoJudgeText) and :818-880 (rewriteLane) + R21Compare.kt Connect/demo flow",
+      "problem": "Demo outputs and rewrite semantics mislead users: `buildDemoJudgeText` assigns hardcoded scores from a fixed per-provider map (`ChatGPT 8,8,8,8`, `Claude 8,9,8,8` with position-based `idx % 2` adjustments — not content-derived), claims Model A 'leads with... a runnable code snippet' and Model C 'gives a compact summary table' regardless of what the sample answers contain, and synthesizes 'Best combined answer' as a generic meta-instruction ending in raw keywords ('Common themes across answers: small cli, two laptops, building, small'). It runs on arbitrary user prompts in Demo mode, so users can easily read 9/10 accuracy scores as real judgments. Separately, `rewriteLane` immediately wipes the original answer (`text = \"\"`) and replaces it permanently with no undo, while `stopAll()` only cancels `laneJobs`/`turnSupervisor` and not `rewriteJobs`.",
+      "fix": "Either gate the offline demo judge strictly to a canned walkthrough fixture with a banner ('Simulated example of judge format — scores are illustrative, not computed'), or omit numeric scores in demo mode and show structural placeholders; never fabricate code/table claims or raw keyword lists as a synthesis. For rewrite, keep `previousText` for an in-lane Undo snackbar/button until the next send, and track/cancel `rewriteJobs` inside `stopAll`/`cancelAllLaneJobs`."
+    }
+  ]
+}

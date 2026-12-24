@@ -12,10 +12,42 @@ import kotlin.coroutines.coroutineContext
  */
 class DemoStreamClient {
     suspend fun stream(provider: ProviderId, request: StreamRequest, onDelta: (String) -> Unit): StreamOutcome {
-        val full = when (provider) {
-            ProviderId.CHATGPT -> gptSample(request)
-            ProviderId.CLAUDE -> claudeSample(request)
-            ProviderId.GEMINI -> geminiSample(request)
+        val lastUser = request.messages.lastOrNull { it.role == "user" }?.text.orEmpty()
+        val firstUser = request.messages.firstOrNull { it.role == "user" }?.text.orEmpty()
+        val isRewrite = request.messages.size >= 3 && request.messages.any { it.role == "assistant" }
+        val mode = when {
+            !isRewrite -> "normal"
+            lastUser.startsWith("Rewrite your previous answer so it is at most half", ignoreCase = true) -> "shorter"
+            lastUser.startsWith("Rewrite your previous answer so a smart beginner", ignoreCase = true) -> "eli5"
+            lastUser.startsWith("Expand your previous answer", ignoreCase = true) -> "detail"
+            else -> "normal"
+        }
+        val full = if (isRewrite) {
+            when (mode) {
+                "shorter" -> """**Shorter version:** Go is the practical pick for a LAN file-sync CLI — it compiles to a single binary, has TCP sockets in the standard library, and goroutines handle concurrent transfers simply. Start with a length-prefixed message format over TCP; add TLS before syncing anything sensitive."""
+                "eli5" -> """Imagine two laptops talking over Wi-Fi like friends passing notes. **Go** is the easiest language to teach them to pass files: one small program, no extra helpers to install. You open a connection, send the file name and bytes in order, and the other laptop writes them to disk. Later, lock the messages with a shared password (TLS) so nobody else on the Wi-Fi can read them."""
+                else -> """Here is a more detailed take on the LAN file-sync tool.
+
+**Protocol details**
+- Frame each message with a 4-byte big-endian length prefix, then a JSON header (path, size, SHA-256, mtime), then raw bytes.
+- Send files in 1 MiB chunks; the receiver acknowledges every chunk so transfers can resume after Wi-Fi drops.
+- Reject `..` path segments and absolute paths before writing anything.
+
+**Safety and robustness**
+- Use `crypto/tls` with a self-signed certificate fingerprint shown once on the sender screen; pin it on the receiver.
+- Set read/write deadlines on every connection so a stalled peer cannot hang the server goroutine.
+
+**Next steps**
+1. Implement a single-file transfer first, then add directory walking.
+2. Add mDNS discovery so users don't type IP addresses.
+3. Test with large files and interrupted Wi-Fi."""
+            }
+        } else {
+            when (provider) {
+                ProviderId.CHATGPT -> gptSample(request)
+                ProviderId.CLAUDE -> claudeSample(request)
+                ProviderId.GEMINI -> geminiSample(request)
+            }
         }
         val chunks = full.split("(?<=\\s)|(?=[,.;:)\\n])".toRegex()).filter { it.isNotEmpty() }
         val sb = StringBuilder()
@@ -40,10 +72,13 @@ class DemoStreamClient {
         return StreamOutcome(sb.toString(), tokens, request.messages.sumOf { it.text.length } / 4)
     }
 
+    private fun topicFrom(req: StreamRequest): String =
+        topic(req.messages.firstOrNull { it.role == "user" }?.text.orEmpty())
+
     private fun topic(q: String): String =
         if (q.length > 90) q.take(88).trimEnd() + "…" else q
 
-    private fun gptSample(req: StreamRequest) = """Here's a direct take on "${topic(req.messages.lastOrNull()?.text.orEmpty())}".
+    private fun gptSample(req: StreamRequest) = """Here's a direct take on "${topicFrom(req)}".
 
 **Short answer:** pick the smallest approach you can test in one afternoon, then expand only what breaks.
 
@@ -58,7 +93,7 @@ for i in 1 2 3; do
 done
 ```"""
 
-    private fun claudeSample(req: StreamRequest) = """My honest take on **${topic(req.messages.lastOrNull()?.text.orEmpty())}**: the tradeoff usually comes down to how much you value iteration speed versus tight guarantees up front.
+    private fun claudeSample(req: StreamRequest) = """My honest take on **${topicFrom(req)}**: the tradeoff usually comes down to how much you value iteration speed versus tight guarantees up front.
 
 Two things worth separating:
 
@@ -74,5 +109,5 @@ If you share constraints like team familiarity, deadline, or expected load, I ca
 | Minimal version | Fast to validate | Can need rework later |
 | Full framework | Batteries included | Steeper ramp-up |
 
-For your question ("${topic(req.messages.lastOrNull()?.text.orEmpty())}"), I'd test with real inputs from your daily workflow before committing to tooling."""
+For your question ("${topicFrom(req)}"), I'd test with real inputs from your daily workflow before committing to tooling."""
 }

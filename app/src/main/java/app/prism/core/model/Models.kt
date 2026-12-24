@@ -70,6 +70,8 @@ data class LaneUi(
     val errorMessage: String? = null,
     val pinned: Boolean = false,
     val excluded: Boolean = false,
+    val vote: Int = 0,
+    val isBest: Boolean = false,
 ) {
     val isActive: Boolean get() = status == LaneStatus.CONNECTING || status == LaneStatus.STREAMING
     val wordCount: Int get() = if (text.isBlank()) 0 else text.trim().split(Regex("\\s+")).size

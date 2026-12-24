@@ -1,0 +1,90 @@
+{
+  "lens": "ai-slop-hunter",
+  "design": 8.4,
+  "usability": 7.8,
+  "works": 8.6,
+  "slop_level": 1.7,
+  "summary": "Very low AI slop and genuine MaterialGlass craft. One tonal Material You family (calm sage primaryContainer glass) with real AGSL refraction kept strictly on floating chrome and opaque tonal surfaces for scrolling answers; zero emoji, zero gradient-clipped text, zero indigo/violet, no glowing dots, no kicker spam, no pastel icon tiles, and plain, specific UI copy. Provider brand colors are restricted to small identity marks, demo content is honestly labeled ('Demo sample', 'Demo judge · offline sample'), and Round stats uses measured word/time counts rather than invented metrics. Remaining deductions come from craft details rather than machine-default aesthetics: blunt-ended gradient hairlines on card tops, tiny 8.5sp/low-alpha metadata, sub-48dp touch targets, a horizontally clipped judge score table with no scroll affordance, redundant keyword n-gram pills, and a few mild decorative flourishes (1/2/3 starter ordinals, triple-stacked backdrop washes/beams, AutoAwesome sparkle).",
+  "slop_triage": [
+    "ABSENT — 01 indigo→violet gradients: chrome and accents are single-seed Material You tonal greens; provider green/orange/blue appear only on 16–24dp ProviderMark brand glyphs (justified identity, not palette slop).",
+    "ABSENT — 02 gradient headline text: AuroraHairline is explicitly never applied to text; all headings and body copy are solid onSurface/onPrimaryContainer.",
+    "ABSENT — 04/05 default semantic palette & one-hue status boxes: statuses are carried by words ('Connected · Account sign-in', '6.4s', 'Demo sample') with onSurfaceVariant or primary, and scheme.error only on real failures/disconnect.",
+    "MOSTLY INTENTIONAL, MILD RESIDUE — 06 gradients as atmosphere: StudioBackdrop radial washes + AuroraVeil diagonal ribbons + primaryContainer card-top washes stack three atmospheric layers. Low alpha (0.05–0.16), same hue family, and backdrop texture gives the glass something real to refract (matches materialglass-rules backdrop guidance), so it reads as material rather than dark-mode purple fog — but the per-card gradient wash + hairline is decorative.",
+    "ABSENT — 07/08/09 serif-italic emphasis, display serifs, decorative highlights: single sans family with IBM Plex Mono for tabular metadata only.",
+    "ABSENT — 10/28 kickers and ALL-CAPS card grids: rg sweep found zero uppercase/tracked kickers in r2_1 or studio chrome.",
+    "MOSTLY ABSENT — 11/14 AI copy voice & display sentences: 'Three models. One question.' is short and literal; subtitles are concrete ('Deterministic local analysis — computed on device, no model call'). Canned demo-judge praise ('runnable code snippet', 'compact summary table') is generic boilerplate, mitigated by explicit offline-sample labeling.",
+    "ABSENT — 15/16/17/18/25 emoji, glowing status dots, left-border callouts, rounded-square icon tiles, icon-in-own-tint: icons sit bare in tonal chrome; connected state uses a flat CheckCircle + text.",
+    "INTENTIONAL — 19 max radius + glass: pills and 22–28dp corners follow Material 3 Expressive ('Pills at rest') and materialglass-rules, and glass is real AGSL refraction restricted to floating top bar, lens bar, search bar, composer, and Done/Exit pills — never on scrolling content.",
+    "ABSENT — 20 oversized shadows / 26 springy hover / 27 wobbling spinners: flat tonal surfaces with hairline dividers, bounded tab spring (damping 0.78), stock LinearWavyProgressIndicator.",
+    "MILD TELL — 21/22/31 corner & border geometry: AuroraHairline renders as a straight 1.5dp gradient segment with blunt ends floating near the top of rounded cards instead of tracing the 22dp arc; JudgeSheet wraps MarkdownText in an 18dp Surface card while MarkdownText wraps tables/code in their own rounded Surface cards (nested surfaces).",
+    "MILD TELL — 23 badge/pill density: selector chips (models, presets, turns, action chips) are functional radio/tab controls, but Insights renders an 8-pill keyword cloud of overlapping n-grams ('small cli' alongside 'small').",
+    "GOOD — 24 AI-drawn icons: PrismLogo is a clean geometric prism-dispersion Canvas mark, conceptually tied to the 3-model comparison (not a mascot or blob).",
+    "ABSENT — 29 invented stat rows: RoundStatsCard shows real measured words/seconds and usage stats show measured requests/tok/s. Judge demo scores are synthetic numbers but explicitly labeled offline demo.",
+    "MILD TELL — 30 01/02/03 ordinals: StudioEmptyHero numbers three unordered prompt suggestions 1, 2, 3 in mono primary.",
+    "ABSENT — 33/34/35 Inter/editorial/tasteful-terminal costume: system sans for UI + plex mono mostly for telemetry/model IDs; minor mono creep on decorative chrome label 'Markdown · 1:1 context'."
+  ],
+  "strengths": [
+    "Disciplined material separation: AGSL glass (.glass with GlassAppearance().sizedFor(height)) sits only on fixed floating chrome; answer panes, prompt card, Connect blocks, and bottom sheets are opaque Material You tonal Surfaces, exactly per docs/materialglass-rules.md.",
+    "One color family across glass chrome: GlassTopBar (primaryContainer, alpha 0.68), AuroraLensBar (primaryContainer 0.66), and GlassComposer (primaryContainer 0.74) all share primaryContainer tints with onPrimaryContainer content, sized bevels, and ~half-height pill radii.",
+    "GlassPill implements the MaterialGlass press contract correctly (PressShape.corner morph + 1.12x scale read in draw/measure, indication = null, no ripple, crisp 0 merge at rest), and lens bar tab indicator animates position and color cleanly.",
+    "Honest demo provenance throughout UI and metadata: top-bar 'Demo · 3 models ready', per-pane 'Demo / sample' and 'Demo · streaming sample', focus lens 'Demo · offline sample', Judge subtitle 'Demo judge · offline sample' plus italic banner, and '(demo)' on judge model chips.",
+    "CompactMarkdown in narrow triptych columns avoids cards-inside-cards for tables (flat label/value rows with 0.5dp dividers) and adds zero-width break hints after hyphens/slashes to prevent ugly mid-token wraps.",
+    "Real, non-inflated metrics and verified logic: 22/22 unit tests pass (0 failures/errors in XML) covering blind label determinism, judge prompt anonymization, insights, multimodal payload scoping, PKCE RFC vector, JWT parsing, loopback OAuth state rejection, and per-provider context isolation; code confirms features are wired to real callbacks rather than static mock buttons."
+  ],
+  "issues": [
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/variants/r2_1/R21Shared.kt:84 + R21Compare.kt:703 + R21Connect.kt:274 (visible in final_done.png and final_connect.png)",
+      "problem": "AuroraHairline is decorative gradient chrome on every prompt/provider card that visually fails corner geometry: in the screenshots it appears as a dark 1.5dp horizontal segment with blunt square ends hovering inside the top edge, not touching or following the 22dp rounded arc. It carries no state or grouping information (connected state is already shown by text and CheckCircle).",
+      "fix": "Delete AuroraHairline from AuroraPromptCard and ProviderBlockR21 (let the tonal Surface and spacing separate cards, per taxonomy 06/20/22); if an edge accent is truly wanted, draw it as a border() stroke on the same rounded Surface so it wraps the corners continuously."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/glass/MarkdownText.kt:289 + FeatureSheets.kt:199 (sheet_judge_result.png)",
+      "problem": "Judge score table overflows horizontally with zero scroll affordance: 5 columns at colWidth=78.dp (~390.dp + padding) exceed the sheet width, so the screenshot shows header 'Ov' and cells cut off mid-value ('8/', '9/'). Users cannot read Overall scores and cannot tell the region scrolls. Also nested 18dp result Surface + inner table Surface creates card-in-card chrome.",
+      "fix": "For compact judge results, render a purpose-built non-nested table whose 5 columns use weight(1f) (with compact headers like 'Acc.', 'Use.', 'Clr.', 'All' or transposed metric rows per Model A/B/C) directly inside the sheet padding without an extra outer Surface card; if horizontalScroll remains for general Markdown tables, add a visible scrollbar and trailing edge fade."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/studio/GlassStudio.kt:189 (StudioIconAction 38.dp), R21Compare.kt:812/840 (28.dp stop, 32.dp copy), GlassStudio.kt:455-469 (32.dp compact action icons)",
+      "problem": "Touch targets fall well below Material's 48dp accessibility minimum: top-bar icon actions are 38dp, triptych stop button is 28dp and copy is 32dp, and compact lane action icons are 32dp. These sit side by side in narrow columns, making mis-taps (stop vs open lens vs blind reveal) likely.",
+      "fix": "Use minimumInteractiveComponentSize() or invisible 48dp hit-area padding around icon visuals so the drawn icons stay compact while clickable bounds reach 48dp; ensure stop/reveal targets in the triptych header get at least 40–48dp hit boxes and non-overlapping spacing."
+    },
+    {
+      "severity": "medium",
+      "where": "app/src/main/java/app/prism/ui/variants/r2_1/R21Compare.kt:874-889 (8.5.sp meta at 0.82 alpha), GlassStudio.kt:160 (9.5.sp subtitle at 0.72 alpha), GlassStudio.kt:366-370 (9.5.sp 'Markdown · 1:1 context' at 0.55 alpha)",
+      "problem": "Micro-type below comfortable legibility: 8.5sp and 9.5sp monospace text with reduced opacity is used for status, model names, subtitles, and the composer footer. 'Markdown · 1:1 context' at 0.55 alpha over refracted green glass is very faint and reads as tiny decorative mono chrome (minor 34 tell).",
+      "fix": "Raise metadata floor to 11–12sp with full onSurfaceVariant (no extra alpha multiplier) and drop non-essential text ('Markdown · 1:1 context' or fold 1:1 context into a single accessible label). Consolidate triptych masthead to 2 readable lines or widen metadata when focusing."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/core/features/FeatureLogic.kt (AnswerInsights) + GlassStudio.kt:605-618 (InsightsStrip pills) + PrismViewModel.kt:776",
+      "problem": "Keyword analysis surfaces overlapping n-grams as separate chips and in demo prose: 'building', 'small' next to 'small cli', and unique terms like 'direct · direct take · short · smallest · smallest approach' or 'quick · quick summary · summary · starting · starting point'. In the demo judge this becomes 'Common themes across answers: small cli, two laptops, building, small.' — keyword soup that undermines the otherwise crisp copy.",
+      "fix": "Filter generic high-frequency verbs/adjectives ('take', 'building', 'small' when already covered by a bigram) and deduplicate unigrams subsumed by a chosen bigram (or vice versa); cap common topics at 3–4 clean phrases and phrase demo synthesis copy around them without repeating overlapping n-grams."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/studio/FeatureSheets.kt:199-206 + MarkdownText.kt:222-291",
+      "problem": "Cards inside cards (31) in Judge result: an 18dp rounded Surface card wraps MarkdownText, which itself renders code blocks and tables as 16dp rounded Surface cards with nested header bars, stacking surfaces and padding.",
+      "fix": "Remove the outer result Surface in JudgeSheet (MarkdownText already owns its block surfaces) or render Judge results directly on the sheet background with spacing/hairline dividers."
+    },
+    {
+      "severity": "low",
+      "where": "app/src/main/java/app/prism/ui/studio/GlassStudio.kt:553-558 (1/2/3 starter ordinals), R21Compare.kt:268 & 548 & GlassStudio.kt:461 (Star overload / AutoAwesome), GlassStudio.kt:367, R21Compare.kt:332 (Terminal icon for Export .md)",
+      "problem": "Small residual icon/ordinal conventions: (a) starter prompt suggestions are numbered 1, 2, 3 though they are unordered alternatives, not steps; (b) Icons.Filled.Star means three different things — Judge (top bar), Best answer vote (lane row), and Pinned (History) — while History menu item uses BookmarkBorder and Export .md uses a Terminal icon; (c) AutoAwesome sparkle for Insights is a generic AI-feature glyph.",
+      "fix": "Drop the numeric ordinals on starter cards (clean typography alone, or a trailing ArrowForward/arrow-up-right); give Judge a distinct scale/balance or gavel glyph (or 'J' monogram consistent with ABC), keep Bookmark/Star for pin vs best consistently, use Icons.Outlined.History for History and a download/share-file icon for Export .md, and replace AutoAwesome with a non-cliché comparison/difference icon."
+    },
+    {
+      "severity": "low",
+      "where": "GlassStudio.kt:136-142 + R21Shared.kt:45-78 (StudioBackdrop radial washes + AuroraVeil ribbons + dot grid) + GlassStudio.kt:200 / R21Compare.kt:1411 (ripples inside glass)",
+      "problem": "Minor material/motion inconsistency: three overlapping backdrop layers (radial washes + diagonal beams + AuroraVeil ribbons) are redundant atmosphere, and custom pressables inside glass surfaces (StudioIconAction, AuroraLensBar tabs, AuroraActionChip) use default ripple indication rather than GlassPill's MaterialGlass squish/morph press language, mixing two tactile systems.",
+      "fix": "Collapse StudioBackdrop + AuroraVeil into one restrained tonal wash + subtle refraction grid (the dot grid already helps glass read); either adopt MaterialGlass press shape/scale on primary glass chrome actions or keep ripples subtle and confined so glass controls feel like one system."
+    },
+    {
+      "severity": "low",
+      "where": "reviews/critique_r2/screenshots/sheet_history.png, live_streaming.png + PrismViewModel.kt:762-772",
+      "problem": "Evidence/craft nits (not core slop): sheet_history.png is byte-identical to connect_real.png (md5 38b466e7...) and live_streaming.png shows the 0-of-3 Connections page rather than mid-stream, so HistorySheet and a live MainActivity streaming frame are not visually evidenced in this pack (final_stream.png does show a deterministic streaming state). Also buildDemoJudgeText hardcodes praise about a 'runnable code snippet' and 'compact summary table' even when the sampled answers contain neither — clearly labeled demo, but canned.",
+      "fix": "Re-capture sheet_history.png with HistorySheet open and live_streaming.png mid-demo-stream; derive demo judge summary clauses from lane content (e.g., check for code fences/tables before praising them) so even labeled offline samples stay specific to what is on screen."
+    }
+  ]
+}

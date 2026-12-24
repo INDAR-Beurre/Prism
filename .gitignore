@@ -2,7 +2,7 @@
 build/
 app/build/
 local.properties
-release-artifacts/
 *.iml
 .idea/
 *.apk
+release-artifacts/
