@@ -88,6 +88,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -157,6 +158,11 @@ import app.prism.ui.variant.TurnData
 import app.prism.ui.variant.VariantCallbacks
 import app.prism.ui.variant.VariantData
 import app.prism.ui.variant.VariantEntry
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.outlined.Key
+import app.prism.ui.web.WebAppActivity
 import app.prism.ui.variant.VariantPage
 import app.prism.ui.variant.fontScaleMultiplier
 import app.prism.ui.variants.r2_1.ConnectR21
@@ -233,6 +239,7 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
     var styleSheetOpen by remember { mutableStateOf(false) }
     var immersive by remember { mutableStateOf(false) }
     var refineLane by remember { mutableStateOf<ProviderId?>(null) }
+    var webChooserOpen by remember { mutableStateOf(false) }
 
     val pagerState = rememberPagerState(pageCount = { 3 })
     LaunchedEffect(pagerState) {
@@ -319,6 +326,7 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
                             MenuItem("Stats", Icons.Filled.ViewColumn) { menuOpen = false; fx.onToggleStats() }
                             MenuItem("Insights", Icons.Filled.ViewAgenda) { menuOpen = false; fx.onToggleInsights() }
                             MenuItem("Templates", Icons.Outlined.ViewCarousel) { menuOpen = false; fx.onToggleTemplates() }
+                            MenuItem("Web apps", Icons.Filled.Language) { menuOpen = false; webChooserOpen = true }
                             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
                             MenuItem(if (isBlind) "Reveal names" else "Blind mode", Icons.Filled.Check) { menuOpen = false; if (isBlind) fx.onRevealBlind() else fx.onToggleBlind() }
                             MenuItem("History", Icons.Outlined.BookmarkBorder) { menuOpen = false; fx.onToggleHistory() }
@@ -571,6 +579,47 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
             )
         }
     }
+    if (webChooserOpen) {
+        WebChooserSheet(prompt = activePrompt, onClose = { webChooserOpen = false })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WebChooserSheet(prompt: String, onClose: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = scheme.surfaceContainerLow) {
+        Column(
+            modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Web apps", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = scheme.onSurface)
+            Text("Provider sites with your own sign-in.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            Spacer(Modifier.height(2.dp))
+            ProviderId.entries.forEach { p ->
+                Surface(
+                    color = scheme.surfaceContainer,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) {
+                        onClose()
+                        context.startActivity(WebAppActivity.intent(context, p, prompt))
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        ProviderMark(provider = p, size = 20.dp, color = p.brandColor)
+                        Text(p.displayName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), color = scheme.onSurface, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -650,6 +699,7 @@ private fun GlassScope.ConnectAir(data: VariantData, callbacks: VariantCallbacks
     val scheme = MaterialTheme.colorScheme
     val fx = callbacks.fx
     val connections = data.connections
+    val context = LocalContext.current
     var keyProvider by remember { mutableStateOf<ProviderId?>(null) }
     var apiKey by remember { mutableStateOf("") }
     var confirmDisconnect by remember { mutableStateOf<ProviderId?>(null) }
@@ -712,6 +762,9 @@ private fun GlassScope.ConnectAir(data: VariantData, callbacks: VariantCallbacks
                                 TextButton(onClick = { callbacks.onTestConnection(provider) }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) { Text("Test", style = MaterialTheme.typography.labelMedium) }
                                 TextButton(onClick = { customProvider = if (customProvider == provider) null else provider; customModel = "" }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) { Text("Model ID", style = MaterialTheme.typography.labelMedium) }
                                 Spacer(Modifier.weight(1f))
+                                IconButton(onClick = { context.startActivity(WebAppActivity.intent(context, provider)) }, modifier = Modifier.size(40.dp)) {
+                                    Icon(Icons.Filled.Language, contentDescription = "Open ${provider.displayName} web", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                                }
                                 TextButton(onClick = { confirmDisconnect = provider }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) { Text("Disconnect", style = MaterialTheme.typography.labelMedium, color = scheme.error) }
                             }
                             if (customProvider == provider) {
@@ -725,7 +778,12 @@ private fun GlassScope.ConnectAir(data: VariantData, callbacks: VariantCallbacks
                                 Button(onClick = { callbacks.onSignInOAuth(provider) }, shape = RoundedCornerShape(24.dp), modifier = Modifier.height(46.dp).weight(1f)) {
                                     Text("Sign in with ${if (provider == ProviderId.GEMINI) "Google" else provider.displayName}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                                 }
-                                TextButton(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, modifier = Modifier.height(46.dp)) { Text("API key", style = MaterialTheme.typography.labelLarge) }
+                                IconButton(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, modifier = Modifier.size(44.dp)) {
+                                    Icon(Icons.Outlined.Key, contentDescription = "API key", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                                }
+                                IconButton(onClick = { context.startActivity(WebAppActivity.intent(context, provider)) }, modifier = Modifier.size(44.dp)) {
+                                    Icon(Icons.Filled.Language, contentDescription = "Open ${provider.displayName} web", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                                }
                             }
                             if (keyProvider == provider) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

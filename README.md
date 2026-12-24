@@ -4,7 +4,7 @@
 
 <p>
 <img alt="Platform" src="https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white" />
-<img alt="Version" src="https://img.shields.io/badge/release-v1.2-4C7A4C" />
+<img alt="Version" src="https://img.shields.io/badge/release-v1.3-4C7A4C" />
 <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white" />
 <img alt="Design" src="https://img.shields.io/badge/design-MaterialGlass-9AA79A" />
 </p>
@@ -15,11 +15,12 @@
 
 | Release | APK | Notes |
 | --- | --- | --- |
-| **v1.2 (latest)** | **[Prism-v1.2.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.2/Prism-v1.2.apk)** | Prism Air — spaced-out minimal redesign, Apple-style motion, icon-first chrome, minimal Connect page |
+| **v1.3 (latest)** | **[Prism-v1.3.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.3/Prism-v1.3.apk)** | Web apps — open ChatGPT, Claude, or Gemini's real web UI inside Prism, with your own sign-in, prompt prefill, and one-tap access |
+| v1.2 | [Prism-v1.2.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.2/Prism-v1.2.apk) | Prism Air — spaced-out minimal redesign, Apple-style motion, icon-first chrome, minimal Connect page |
 | v1.1 | [Prism-v1.1.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.1/Prism-v1.1.apk) | Prism 2.0 — Aurora Glass Studio + 20 features |
 | v1 | [Prism-v1.0.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1/Prism-v1.0.apk) | First release — Triptych Lens |
 
-Android 14 (API 34) or newer. `adb install -r Prism-v1.2.apk` — or copy the APK to your phone and tap it. Release builds are signed with a local debug key (see Build).
+Android 14 (API 34) or newer. `adb install -r Prism-v1.3.apk` — or copy the APK to your phone and tap it. Release builds are signed with a local debug key (see Build).
 
 ---
 
@@ -42,6 +43,13 @@ Android 14 (API 34) or newer. `adb install -r Prism-v1.2.apk` — or copy the AP
 <td><img src="screenshots/blind_mode.png" alt="Blind A/B/C mode" /><br/><sub><b>Blind mode</b> — hide names, reveal when ready</sub></td>
 </tr>
 <tr>
+<td><img src="screenshots/web_apps_chooser.png" alt="Web apps chooser" /><br/><sub><b>Web apps</b> — open each provider's real web UI</sub></td>
+<td><img src="screenshots/web_apps_chatgpt_composer.png" alt="ChatGPT web composer prefilled" /><br/><sub><b>Prefilled composer</b> — question inserted, not sent</sub></td>
+<td><img src="screenshots/web_apps_chatgpt_reply.png" alt="ChatGPT web reply inside Prism" /><br/><sub><b>Web reply</b> — full chatgpt.com session inside Prism</sub></td>
+</tr>
+<tr>
+<td><img src="screenshots/web_apps_claude.png" alt="Claude web" /><br/><sub><b>Claude web</b> — claude.ai sign-in and chat</sub></td>
+<td><img src="screenshots/web_apps_gemini.png" alt="Gemini web" /><br/><sub><b>Gemini web</b> — gemini.google.com with consent</sub></td>
 <td><img src="screenshots/templates_sheet.png" alt="Templates" /><br/><sub><b>Templates</b> — structured prompts in one tap</sub></td>
 <td><img src="screenshots/history_sheet.png" alt="History" /><br/><sub><b>History</b> — search, pin, reopen past comparisons</sub></td>
 <td><img src="screenshots/oauth_customtab_openai.png" alt="OAuth" /><br/><sub><b>Sign in</b> — real OAuth via Custom Tab</sub></td>
@@ -57,6 +65,7 @@ Android 14 (API 34) or newer. `adb install -r Prism-v1.2.apk` — or copy the AP
 - **Blind judging.** Labels are shuffled per judge. Scores on accuracy, usefulness, and clarity, plus a combined best answer.
 - **On-device insights.** Shared and distinctive terms, all local.
 - **Minimal by construction.** Top bar is the wordmark and two icons. Cards are one surface. Text is trimmed to what you need to decide what to read next.
+- **Web apps, in-app.** Each provider's real web UI (chatgpt.com, claude.ai, gemini.google.com) opens inside Prism with its own persistent session — sign in once per provider. The current question is prefilled into the web composer automatically (never auto-submitted), with clipboard fallback. Overflow menu: Desktop site, Open in browser, Copy link, Open link…, Clear site data.
 - **Motion that respects the system.** Apple-HIG-style springs (standard, gentle, bouncy, spatial), staggered card appearance, press-scale without ripples, and `LocalReduceMotion` honoring the OS animator scale.
 
 ### Features
@@ -121,7 +130,7 @@ app/src/main/java/app/prism/
 
 **Credentials** live in `KeystoreVault` (AES-256-GCM, Android Keystore). Google OAuth client ID/secret are injected at build time from `local.properties` and never committed.
 
-**Tests** — 23 JVM unit tests (`CoreLogicTest`, `WireProtocolTest`, `Prism2FeaturesTest`): transcript isolation, OAuth PKCE/state, SSE parsers, blind labels, judge aggregation, history search, term insights, feature contract.
+**Tests** — 31 JVM unit tests (`CoreLogicTest`, `WireProtocolTest`, `Prism2FeaturesTest`, `WebTargetsTest`): transcript isolation, OAuth PKCE/state, SSE parsers, blind labels, judge aggregation, history search, term insights, feature contract, web composer selectors, prefill escaping, and host scoping.
 
 ---
 
@@ -152,4 +161,5 @@ Use your own Google OAuth client (installed-app type) for Gemini sign-in, or con
 | --- | --- | --- |
 | [v1](https://github.com/INDAR-Beurre/Prism/releases/tag/v1) | Prism 1.0 | Triptych Lens — side-by-side comparison, OAuth + API keys, Keystore vault, judge |
 | [v1.1](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.1) | Prism 2.0 | Aurora Glass Studio, 20 features, critic pass |
+| [v1.3](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.3) | Web apps | Embedded provider web UIs (ChatGPT, Claude, Gemini), persistent per-provider sign-in, prompt prefill, desktop-site toggle, clear site data |
 | [v1.2](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.2) | Prism Air | Spaced-out minimal redesign, motion overhaul, icon-first chrome, minimal Connections |
