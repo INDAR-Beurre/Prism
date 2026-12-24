@@ -161,6 +161,7 @@ import app.prism.ui.variant.VariantEntry
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Key
 import app.prism.ui.web.WebAppActivity
 import app.prism.ui.variant.VariantPage
@@ -308,6 +309,11 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
                     PrismLogo(size = 24.dp)
                     Spacer(Modifier.width(9.dp))
                     Text("Prism", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 20.sp), color = scheme.onSurface, modifier = Modifier.weight(1f))
+                    StudioIconAction(
+                        onClick = callbacks.onNewChat,
+                        contentDescription = "New chat",
+                        tint = scheme.onSurfaceVariant,
+                    ) { Icon(Icons.Outlined.AddComment, contentDescription = "New chat", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
                     val searchSource = remember { MutableInteractionSource() }
                     StudioIconAction(
                         onClick = fx.onToggleSearch,
@@ -321,6 +327,7 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
                             Icon(Icons.Filled.MoreVert, contentDescription = "More actions", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = scheme.surfaceContainerHigh) {
+                            MenuItem("New chat", Icons.Outlined.AddComment) { menuOpen = false; callbacks.onNewChat() }
                             MenuItem("Judge", Icons.Filled.Star) { menuOpen = false; fx.onOpenJudge() }
                             MenuItem("Style", Icons.Filled.Tune) { menuOpen = false; styleSheetOpen = true }
                             MenuItem("Stats", Icons.Filled.ViewColumn) { menuOpen = false; fx.onToggleStats() }
@@ -988,6 +995,7 @@ private fun SummaryCardAir(
 }
 
 private fun summaryStatus(lane: LaneUi, demo: Boolean): String = when {
+    lane.authLabel == "Web app" && lane.status == LaneStatus.DONE -> "Web app"
     demo && lane.isActive -> "Live"
     demo && lane.status == LaneStatus.DONE -> "Sample"
     lane.status == LaneStatus.STREAMING -> formatSeconds(lane.elapsedMs)
@@ -1038,7 +1046,7 @@ private fun FocusCardAir(
                     Text(displayName, style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold), color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (demo) (if (lane.isActive) "Live" else "Sample") else lensStatusR21(lane, blindMode),
+                        text = if (lane.authLabel == "Web app") "Web app" else if (demo) (if (lane.isActive) "Live" else "Sample") else lensStatusR21(lane, blindMode),
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = plex, fontSize = 11.sp),
                         color = if (lane.status == LaneStatus.ERROR) scheme.error else scheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,

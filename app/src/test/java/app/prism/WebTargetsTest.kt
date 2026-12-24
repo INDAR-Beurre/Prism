@@ -1,5 +1,6 @@
 package app.prism
 
+import app.prism.core.features.WebReplyMerge
 import app.prism.core.model.ProviderId
 import app.prism.ui.web.WebTargets
 import org.junit.Assert.assertEquals
@@ -67,5 +68,35 @@ class WebTargetsTest {
         val selectors = WebTargets.composerSelectors(ProviderId.CHATGPT)
         assertTrue("desktop composer", selectors.contains("#prompt-textarea"))
         assertTrue("mobile composer", selectors.contains("#mobile-composer-prompt"))
+    }
+
+    @Test fun `reply scripts exist for every provider and target assistant messages`() {
+        val gpt = WebTargets.replyScript(ProviderId.CHATGPT)
+        assertTrue(gpt.contains("data-message-role=assistant"))
+        val claude = WebTargets.replyScript(ProviderId.CLAUDE)
+        assertTrue(claude.contains("assistant-message"))
+        val gemini = WebTargets.replyScript(ProviderId.GEMINI)
+        assertTrue(gemini.contains("model-response"))
+        val userGpt = WebTargets.userPromptScript(ProviderId.CHATGPT)
+        assertTrue(userGpt.contains("data-message-role=user"))
+        ProviderId.entries.forEach { p ->
+            assertTrue(WebTargets.replyScript(p).contains("querySelectorAll"))
+            assertTrue(WebTargets.userPromptScript(p).contains("querySelectorAll"))
+        }
+    }
+
+    @Test fun `web reply merge matches same prompt and rejects a different question`() {
+        assertTrue(WebReplyMerge.shouldMergeIntoCurrent("", "What is 2+2?"))
+        assertTrue(WebReplyMerge.shouldMergeIntoCurrent("What is 2+2?", "what is 2+2?"))
+        assertTrue(WebReplyMerge.shouldMergeIntoCurrent("Explain Rust ownership in depth", "Explain Rust ownership in depth please"))
+        assertTrue(WebReplyMerge.shouldMergeIntoCurrent("Explain Rust ownership in depth", ""))
+        assertFalse(WebReplyMerge.shouldMergeIntoCurrent("What is 2+2?", "Write a poem about the sea"))
+        assertFalse(WebReplyMerge.shouldMergeIntoCurrent("Rust vs Go", "Rust"))
+    }
+
+    @Test fun `native stream is not overwritten by a shorter web scrape while active`() {
+        assertTrue(WebReplyMerge.shouldKeepNativeLane(nativeActive = true, nativeLength = 500, webLength = 20))
+        assertFalse(WebReplyMerge.shouldKeepNativeLane(nativeActive = true, nativeLength = 20, webLength = 500))
+        assertFalse(WebReplyMerge.shouldKeepNativeLane(nativeActive = false, nativeLength = 500, webLength = 20))
     }
 }

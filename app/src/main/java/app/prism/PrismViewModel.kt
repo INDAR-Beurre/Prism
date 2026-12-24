@@ -31,6 +31,8 @@ import app.prism.data.store.PersistedChat
 import app.prism.data.store.PersistedLane
 import app.prism.data.store.PersistedTurn
 import app.prism.ui.variant.FeatureUiState
+import app.prism.ui.web.WebReply
+import app.prism.ui.web.WebReplyBus
 import app.prism.ui.variant.ImageAttachmentUi
 import app.prism.ui.variant.JudgeUiState
 import app.prism.ui.variant.VariantPage
@@ -138,6 +140,9 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     private val imageBase64 = mutableMapOf<String, String>()
 
     init {
+        viewModelScope.launch {
+            WebReplyBus.replies.collect { reply -> ingestWebReply(reply) }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val conns = credentialStore.allConnections()
             val hist = chatStore.listSummaries()
@@ -587,8 +592,136 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newChat() {
         stopAll()
-        _uiState.update { it.copy(chatId = null, turns = emptyList(), prompt = "", lanes = emptyList(), conversationTitle = "", page = VariantPage.Compare, selectedTurnId = "", features = it.features.copy(judge = JudgeUiState(), insightsOpen = false, statsExpanded = false, searchOpen = false, searchQuery = "", searchCounts = emptyMap(), editPromptOpen = false, historyOpen = false)) }
+        _uiState.update {
+            it.copy(
+                chatId = null, turns = emptyList(), prompt = "", lanes = emptyList(), conversationTitle = "",
+                page = VariantPage.Compare, selectedTurnId = "", streaming = false,
+                features = it.features.copy(
+                    judge = JudgeUiState(), insightsOpen = false, statsExpanded = false,
+                    searchOpen = false, searchQuery = "", searchCounts = emptyMap(),
+                    editPromptOpen = false, historyOpen = false, speakingProvider = null,
+                    attachedImages = emptyList(),
+                ),
+            )
+        }
+        activeTurnId = ""
+        imageBase64.clear()
+        emitEvent("New chat")
     }
+
+    /**
+     * Merge a reply captured from a provider's embedded web app into Compare.
+     * - Same question (or an empty Prism turn): fill that provider's lane in the active turn.
+     * - Different question: close out the current turn and start a new one for the web prompt.
+     * Progressively updated reply text simply overwrites the same lane.
+     */
+    fun ingestWebReply(reply: WebReply) {
+        val provider = reply.provider
+        val text = reply.text.trim()
+        if (text.isBlank()) return
+        val replyPrompt = reply.prompt.trim()
+        val s = _uiState.value
+
+        if (!app.prism.core.features.WebReplyMerge.shouldMergeIntoCurrent(s.prompt, replyPrompt)) {
+            // Different conversation in the web app: bank the current turn (if it has answers) and
+            // start a fresh turn for the question asked on the web page.
+            val priorTurns = s.turns.toMutableList()
+            val currentHasAnswers = s.lanes.any { it.text.isNotBlank() || it.errorMessage != null || it.isActive }
+            if (s.prompt.isNotBlank() && currentHasAnswers) {
+                priorTurns += TurnRecord(
+                    id = activeTurnId.ifBlank { UUID.randomUUID().toString() },
+                    prompt = s.prompt,
+                    lanes = s.lanes.map { l -> if (l.isActive) l.copy(status = LaneStatus.CANCELLED) else l },
+                )
+            }
+            if (s.streaming) cancelAllLaneJobs()
+            val newTurnId = UUID.randomUUID().toString()
+            activeTurnId = newTurnId
+            val lanes = buildWebLanes(s, provider, text)
+            _uiState.update { state ->
+                state.copy(
+                    page = VariantPage.Compare,
+                    prompt = replyPrompt,
+                    lanes = lanes,
+                    turns = priorTurns,
+                    streaming = false,
+                    conversationTitle = "",
+                    selectedTurnId = "",
+                    chatId = null,
+                    features = state.features.copy(
+                        blindLabels = BlindLabeler.assign(newTurnId.hashCode().toLong()),
+                        judge = JudgeUiState(),
+                        insightsOpen = false,
+                        statsExpanded = false,
+                    ),
+                )
+            }
+            persistActiveTurn(priorTurns, newTurnId)
+            emitEvent("${provider.displayName} web reply added")
+            return
+        }
+
+        // Same question (or nothing asked in Prism yet): update this provider's lane in place.
+        val existingLane = s.lanes.firstOrNull { it.provider == provider }
+        if (existingLane != null && app.prism.core.features.WebReplyMerge.shouldKeepNativeLane(existingLane.isActive, existingLane.text.length, text.length)) {
+            // A longer native stream is already running; let it own the lane.
+            return
+        }
+        val baseLanes = if (s.lanes.any { it.provider == provider }) s.lanes else buildWebLanes(s, provider, text)
+        val updated = baseLanes.map { l ->
+            if (l.provider != provider) l else l.copy(
+                status = LaneStatus.DONE,
+                text = text,
+                connected = true,
+                authLabel = "Web app",
+                errorMessage = null,
+                excluded = false,
+                elapsedMs = l.elapsedMs,
+                tokensOut = text.length / 4,
+            )
+        }
+        val mergedPrompt = s.prompt.ifBlank { replyPrompt }
+        if (mergedPrompt.isBlank()) return
+        val turnId = activeTurnId.ifBlank { UUID.randomUUID().toString() }
+        activeTurnId = turnId
+        val labels = if (s.prompt.isBlank() || s.features.blindLabels.isEmpty()) BlindLabeler.assign(turnId.hashCode().toLong()) else s.features.blindLabels
+        _uiState.update { state ->
+            state.copy(
+                page = VariantPage.Compare,
+                prompt = mergedPrompt,
+                lanes = updated,
+                selectedTurnId = "",
+                features = state.features.copy(
+                    blindLabels = labels,
+                    searchCounts = computeSearchCounts(updated, state.features.searchQuery),
+                ),
+            )
+        }
+        persistActiveTurn(s.turns, turnId)
+    }
+
+    private fun buildWebLanes(state: PrismUiState, provider: ProviderId, text: String): List<LaneUi> =
+        ProviderId.entries.map { p ->
+            if (p == provider) {
+                LaneUi(
+                    provider = p,
+                    status = LaneStatus.DONE,
+                    text = text,
+                    modelId = "web",
+                    authLabel = "Web app",
+                    connected = true,
+                    tokensOut = text.length / 4,
+                )
+            } else {
+                LaneUi(
+                    provider = p,
+                    status = LaneStatus.IDLE,
+                    text = "",
+                    excluded = true,
+                    connected = state.connections.firstOrNull { it.provider == p }?.isConnected == true,
+                )
+            }
+        }
 
     fun openChat(id: String) {
         stopAll()

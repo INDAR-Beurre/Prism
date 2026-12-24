@@ -92,7 +92,12 @@ import androidx.webkit.WebViewFeature
 import app.prism.core.model.ProviderId
 import app.prism.ui.glass.ProviderMark
 import app.prism.ui.theme.PrismTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -365,7 +370,74 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
     var webView by remember { mutableStateOf<WebView?>(null) }
     val prefillAttempts = remember { AtomicInteger(0) }
     var prefilled by remember { mutableStateOf(false) }
+    val lastPublished = remember { java.util.concurrent.atomic.AtomicReference("") }
     val startUrl = remember { WebTargets.homeUrl(provider) }
+
+    // Poll the provider page for its newest user prompt + assistant reply and bridge the pair
+    // into Compare. Resets when the page leaves the provider (sign-in, new chat, etc.).
+    LaunchedEffect(webView, provider) {
+        val wv = webView ?: return@LaunchedEffect
+        val replyJs = WebTargets.replyScript(provider)
+        val userJs = WebTargets.userPromptScript(provider)
+        val gson = com.google.gson.Gson()
+
+        suspend fun eval(script: String): String {
+            val raw = withContext(Dispatchers.Main.immediate) {
+                withTimeoutOrNull(1500L) {
+                    suspendCancellableCoroutine<String?> { cont ->
+                        try {
+                            wv.evaluateJavascript(script) { value ->
+                                if (cont.isActive) cont.resume(value)
+                            }
+                        } catch (e: Exception) {
+                            if (cont.isActive) cont.resume(null)
+                        }
+                    }
+                }
+            }
+            if (raw.isNullOrBlank() || raw == "null" || raw == "\"\"") return ""
+            return runCatching { gson.fromJson(raw, String::class.java) }.getOrNull()?.trim().orEmpty()
+        }
+
+        var baseline = ""
+        var lastUrl = ""
+        var primed = false
+
+        while (true) {
+            kotlinx.coroutines.delay(1500L)
+            if (webView !== wv) break
+            val url = wv.url ?: continue
+            if (!WebTargets.isProviderHost(provider, url)) {
+                lastPublished.set("")
+                primed = false
+                baseline = ""
+                lastUrl = ""
+                continue
+            }
+            val pageKey = url.substringBefore('#').substringBefore('?')
+            if (pageKey != lastUrl) {
+                // New page or conversation: treat whatever reply is already present as the
+                // baseline and only report answers that appear after this point.
+                lastUrl = pageKey
+                primed = false
+                lastPublished.set("")
+                baseline = eval(replyJs)
+                primed = true
+                continue
+            }
+            if (!primed) {
+                baseline = eval(replyJs)
+                primed = true
+                continue
+            }
+            val reply = eval(replyJs)
+            if (reply.length < 2) continue
+            if (reply == baseline || reply == lastPublished.get()) continue
+            val asked = eval(userJs).ifBlank { initialPrompt }
+            lastPublished.set(reply)
+            WebReplyBus.publish(WebReply(provider, asked, reply))
+        }
+    }
 
     BackHandler {
         val wv = webView

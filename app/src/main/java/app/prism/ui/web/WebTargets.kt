@@ -53,6 +53,89 @@ object WebTargets {
         )
     }
 
+    /**
+     * JavaScript that returns the text of the newest assistant reply currently in the DOM,
+     * or an empty string when none is visible yet. Selectors are tried most specific first
+     * because each provider ships different markup on mobile web.
+     */
+    fun replyScript(provider: ProviderId): String {
+        val selectors = when (provider) {
+            ProviderId.CHATGPT -> listOf(
+                "main ol[role=list] > li[data-message-role=assistant]",
+                "main ol[role=list] > li[data-message-role='assistant']",
+                "[data-message-author-role='assistant']",
+                "div[data-message-role='assistant']",
+            )
+            ProviderId.CLAUDE -> listOf(
+                "[data-testid='assistant-message']",
+                "[data-testid*='assistant' i]",
+                "div.font-claude-message",
+                "div[data-is-streaming]",
+            )
+            ProviderId.GEMINI -> listOf(
+                "model-response message-content",
+                "model-response .markdown",
+                "message-content.model-response-text",
+                "model-response",
+            )
+        }
+        val list = selectors.joinToString(",") { "\"$it\"" }
+        return """
+            (function(){
+              try {
+                var list = [$list];
+                for (var s = 0; s < list.length; s++) {
+                  var els = document.querySelectorAll(list[s]);
+                  if (!els || els.length === 0) continue;
+                  var el = els[els.length - 1];
+                  var r = el.getBoundingClientRect();
+                  if (r.width < 40 || r.height < 10) continue;
+                  var txt = (el.innerText || '').trim();
+                  if (txt.length >= 1) return txt;
+                }
+              } catch (e) {}
+              return '';
+            })();
+        """.trimIndent()
+    }
+
+    /**
+     * JavaScript that returns the newest user message text on the provider page, or "".
+     * Paired with [replyScript] so a web reply is filed under the question actually asked there.
+     */
+    fun userPromptScript(provider: ProviderId): String {
+        val selectors = when (provider) {
+            ProviderId.CHATGPT -> listOf(
+                "main ol[role=list] > li[data-message-role=user]",
+                "[data-message-author-role='user']",
+            )
+            ProviderId.CLAUDE -> listOf(
+                "[data-testid='user-message']",
+                "div[data-testid*='user-message' i]",
+            )
+            ProviderId.GEMINI -> listOf(
+                "user-query .query-text",
+                "user-query",
+            )
+        }
+        val list = selectors.joinToString(",") { "\"$it\"" }
+        return """
+            (function(){
+              try {
+                var list = [$list];
+                for (var s = 0; s < list.length; s++) {
+                  var els = document.querySelectorAll(list[s]);
+                  if (!els || els.length === 0) continue;
+                  var el = els[els.length - 1];
+                  var txt = (el.innerText || '').trim();
+                  if (txt.length >= 1) return txt;
+                }
+              } catch (e) {}
+              return '';
+            })();
+        """.trimIndent()
+    }
+
     /** True when [url] belongs to the provider's own web app (used to scope prefill to the real page). */
     fun isProviderHost(provider: ProviderId, url: String?): Boolean {
         val u = url ?: return false
