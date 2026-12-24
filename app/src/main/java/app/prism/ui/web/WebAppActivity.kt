@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -27,18 +28,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -71,18 +79,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -98,7 +110,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Full-screen host for the provider's own web app (chatgpt.com / claude.ai / gemini.google.com).
@@ -138,7 +149,7 @@ class WebAppActivity : ComponentActivity() {
         val provider = ProviderId.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_PROVIDER) } ?: ProviderId.CHATGPT
         val prompt = intent.getStringExtra(EXTRA_PROMPT).orEmpty()
         setContent {
-            PrismTheme { WebScreen(provider = provider, initialPrompt = prompt, activity = this) }
+            PrismTheme { WebScreen(initialProvider = provider, initialPrompt = prompt, activity = this) }
         }
     }
 
@@ -189,7 +200,7 @@ class WebAppActivity : ComponentActivity() {
 private fun configureWebView(
     webView: WebView,
     provider: ProviderId,
-    desktop: Boolean,
+    desktop: () -> Boolean,
     activity: WebAppActivity,
     onProgress: (Int) -> Unit,
     onError: (String?, Boolean) -> Unit,
@@ -203,7 +214,7 @@ private fun configureWebView(
         javaScriptCanOpenWindowsAutomatically = true
         setSupportMultipleWindows(true)
         mediaPlaybackRequiresUserGesture = false
-        userAgentString = WebTargets.userAgent(desktop)
+        userAgentString = WebTargets.userAgent(desktop())
         useWideViewPort = true
         loadWithOverviewMode = true
         setSupportZoom(true)
@@ -349,39 +360,192 @@ private fun configureWebView(
     }
 }
 
+/** Per-provider web app state: each tab keeps its own WebView alive across switches. */
+private class WebTabState(val provider: ProviderId) {
+    var webView by mutableStateOf<WebView?>(null)
+    var currentUrl by mutableStateOf(WebTargets.homeUrl(provider))
+    var progress by mutableIntStateOf(0)
+    var loading by mutableStateOf(true)
+    var error by mutableStateOf<String?>(null)
+    var desktop by mutableStateOf(false)
+    var prefilled by mutableStateOf(false)
+    var prefillAttempts by mutableIntStateOf(0)
+    var baseline: String = ""
+    var lastUrl: String = ""
+    var primed: Boolean = false
+    val lastPublished = java.util.concurrent.atomic.AtomicReference("")
+}
+
 @Composable
-private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: WebAppActivity) {
+private fun WebTabBar(active: ProviderId, onSelect: (ProviderId) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val fraction by animateFloatAsState(
+        targetValue = ProviderId.entries.indexOf(active).toFloat(),
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 430f),
+        label = "webTabFraction",
+    )
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 2.dp, bottom = 8.dp)
+            .height(44.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(scheme.surfaceContainerHigh),
+    ) {
+        val slot = maxWidth / 3f
+        val density = LocalDensity.current
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(with(density) { (slot * fraction + 3.dp).toPx() }.toInt(), 0) }
+                .padding(vertical = 3.dp)
+                .width(slot - 6.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(19.dp))
+                .background(scheme.primary),
+        )
+        Row(Modifier.fillMaxSize()) {
+            ProviderId.entries.forEach { p ->
+                val selected = p == active
+                val fg by animateColorAsState(
+                    if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    label = "webTabFg",
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(p) },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        ProviderMark(provider = p, size = 15.dp, color = if (selected) scheme.onPrimary else p.brandColor)
+                        Text(
+                            text = p.displayName,
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebScreen(initialProvider: ProviderId, initialPrompt: String, activity: WebAppActivity) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val prefs = remember { context.getSharedPreferences("prism_web", Context.MODE_PRIVATE) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var desktop by remember { mutableStateOf(prefs.getBoolean("desktop_${provider.name}", false)) }
-    var progress by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var activeName by rememberSaveable { mutableStateOf(initialProvider.name) }
+    val active = ProviderId.entries.firstOrNull { it.name == activeName } ?: ProviderId.CHATGPT
+    val tabs = remember {
+        ProviderId.entries.associateWith { p ->
+            WebTabState(p).also { s -> s.desktop = prefs.getBoolean("desktop_${p.name}", false) }
+        }
+    }
+    val activeTab = tabs.getValue(active)
+
     var menuOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var openLinkDialog by remember { mutableStateOf(false) }
     var linkInput by remember { mutableStateOf("") }
-    var webKey by remember { mutableIntStateOf(0) }
-    var currentUrl by remember { mutableStateOf(WebTargets.homeUrl(provider)) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    val prefillAttempts = remember { AtomicInteger(0) }
-    var prefilled by remember { mutableStateOf(false) }
-    val lastPublished = remember { java.util.concurrent.atomic.AtomicReference("") }
-    val startUrl = remember { WebTargets.homeUrl(provider) }
+    var container by remember { mutableStateOf<android.widget.FrameLayout?>(null) }
 
-    // Poll the provider page for its newest user prompt + assistant reply and bridge the pair
-    // into Compare. Resets when the page leaves the provider (sign-in, new chat, etc.).
-    LaunchedEffect(webView, provider) {
-        val wv = webView ?: return@LaunchedEffect
-        val replyJs = WebTargets.replyScript(provider)
-        val userJs = WebTargets.userPromptScript(provider)
+    // Copy the question once so even if the site blocks scripted input the user can paste it.
+    LaunchedEffect(initialPrompt) {
+        if (initialPrompt.isNotBlank()) {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Question", initialPrompt))
+        }
+    }
+
+    // Create (lazily) and show the active provider's WebView; keep the others alive but hidden
+    // so switching tabs is instant and preserves scroll position and in-flight replies.
+    LaunchedEffect(active, container) {
+        val host = container ?: return@LaunchedEffect
+        ProviderId.entries.forEach { p ->
+            if (p != active) {
+                tabs.getValue(p).webView?.let { other ->
+                    other.visibility = View.GONE
+                    other.clearFocus()
+                }
+            }
+        }
+        val state = tabs.getValue(active)
+        var wv = state.webView
+        if (wv == null) {
+            val created = WebView(host.context)
+            host.addView(
+                created,
+                android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            state.webView = created
+            configureWebView(
+                webView = created,
+                provider = active,
+                desktop = { state.desktop },
+                activity = activity,
+                onProgress = { p ->
+                    state.progress = p
+                    state.loading = p < 100
+                },
+                onError = { msg, isFatal ->
+                    if (isFatal) {
+                        state.error = msg
+                        state.loading = false
+                    } else if (msg == null) {
+                        state.error = null
+                    }
+                },
+                onPageFinished = { view, url ->
+                    state.loading = false
+                    if (!url.isNullOrBlank() && url.startsWith("http")) state.currentUrl = url
+                    if (initialPrompt.isNotBlank() && !state.prefilled && WebTargets.isProviderHost(active, url)) {
+                        // Composer hydration can take several seconds (cookie banners, JS boot).
+                        // Poll up to ~18s before falling back to the clipboard suggestion.
+                        fun attempt() {
+                            if (state.prefilled || state.prefillAttempts >= 18) {
+                                if (!state.prefilled) scope.launch { snackbar.showSnackbar("Question copied — long-press to paste") }
+                                return
+                            }
+                            state.prefillAttempts += 1
+                            view.evaluateJavascript(WebTargets.prefillScript(active, initialPrompt)) { result ->
+                                if (result?.trim('"') == "true") state.prefilled = true
+                                else view.postDelayed({ attempt() }, 1000L)
+                            }
+                        }
+                        view.postDelayed({ attempt() }, 900L)
+                    }
+                },
+            )
+            created.loadUrl(state.currentUrl)
+            wv = created
+        }
+        wv.visibility = View.VISIBLE
+    }
+
+    // Poll every live provider page for its newest user prompt + assistant reply and bridge the
+    // pair into Compare. Resets per tab when the page leaves the provider or opens a new chat.
+    LaunchedEffect(Unit) {
         val gson = com.google.gson.Gson()
-
-        suspend fun eval(script: String): String {
+        suspend fun eval(wv: WebView, script: String): String {
             val raw = withContext(Dispatchers.Main.immediate) {
                 withTimeoutOrNull(1500L) {
                     suspendCancellableCoroutine<String?> { cont ->
@@ -399,68 +563,48 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
             return runCatching { gson.fromJson(raw, String::class.java) }.getOrNull()?.trim().orEmpty()
         }
 
-        var baseline = ""
-        var lastUrl = ""
-        var primed = false
-
         while (true) {
             kotlinx.coroutines.delay(1500L)
-            if (webView !== wv) break
-            val url = wv.url ?: continue
-            if (!WebTargets.isProviderHost(provider, url)) {
-                lastPublished.set("")
-                primed = false
-                baseline = ""
-                lastUrl = ""
-                continue
+            ProviderId.entries.forEach { p ->
+                val state = tabs.getValue(p)
+                val wv = state.webView ?: return@forEach
+                val url = wv.url ?: return@forEach
+                if (!WebTargets.isProviderHost(p, url)) {
+                    state.lastPublished.set("")
+                    state.primed = false
+                    state.baseline = ""
+                    state.lastUrl = ""
+                    return@forEach
+                }
+                val pageKey = url.substringBefore('#').substringBefore('?')
+                if (pageKey != state.lastUrl) {
+                    // New page or conversation: treat whatever reply is already present as the
+                    // baseline and only report answers that appear after this point.
+                    state.lastUrl = pageKey
+                    state.primed = false
+                    state.lastPublished.set("")
+                    state.baseline = eval(wv, WebTargets.replyScript(p))
+                    state.primed = true
+                    return@forEach
+                }
+                if (!state.primed) {
+                    state.baseline = eval(wv, WebTargets.replyScript(p))
+                    state.primed = true
+                    return@forEach
+                }
+                val reply = eval(wv, WebTargets.replyScript(p))
+                if (reply.length < 2) return@forEach
+                if (reply == state.baseline || reply == state.lastPublished.get()) return@forEach
+                val asked = eval(wv, WebTargets.userPromptScript(p)).ifBlank { initialPrompt }
+                state.lastPublished.set(reply)
+                WebReplyBus.publish(WebReply(p, asked, reply))
             }
-            val pageKey = url.substringBefore('#').substringBefore('?')
-            if (pageKey != lastUrl) {
-                // New page or conversation: treat whatever reply is already present as the
-                // baseline and only report answers that appear after this point.
-                lastUrl = pageKey
-                primed = false
-                lastPublished.set("")
-                baseline = eval(replyJs)
-                primed = true
-                continue
-            }
-            if (!primed) {
-                baseline = eval(replyJs)
-                primed = true
-                continue
-            }
-            val reply = eval(replyJs)
-            if (reply.length < 2) continue
-            if (reply == baseline || reply == lastPublished.get()) continue
-            val asked = eval(userJs).ifBlank { initialPrompt }
-            lastPublished.set(reply)
-            WebReplyBus.publish(WebReply(provider, asked, reply))
         }
     }
 
     BackHandler {
-        val wv = webView
+        val wv = activeTab.webView
         if (wv != null && wv.canGoBack()) wv.goBack() else activity.finish()
-    }
-
-    // Copy the question once so even if the site blocks scripted input the user can paste it.
-    LaunchedEffect(initialPrompt) {
-        if (initialPrompt.isNotBlank()) {
-            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Question", initialPrompt))
-        }
-    }
-
-    // Apply the desktop-site preference only when it changes after the first load.
-    LaunchedEffect(desktop) {
-        val wv = webView ?: return@LaunchedEffect
-        val wanted = WebTargets.userAgent(desktop)
-        if (wv.settings.userAgentString != wanted) {
-            wv.settings.userAgentString = wanted
-            error = null
-            wv.reload()
-        }
     }
 
     DisposableEffect(Unit) {
@@ -470,6 +614,13 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
             activity.pendingFileCallback = null
             activity.pendingPermission?.deny()
             activity.pendingPermission = null
+            tabs.values.forEach { state ->
+                state.webView?.let { wv ->
+                    state.webView = null
+                    wv.stopLoading()
+                    wv.destroy()
+                }
+            }
         }
     }
 
@@ -486,7 +637,7 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
 
     Surface(modifier = Modifier.fillMaxSize(), color = scheme.surface) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Minimal browser chrome: back · brand + name · reload · menu
+            // Minimal browser chrome: back · title · reload · menu
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -497,26 +648,26 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = {
-                    val wv = webView
+                    val wv = activeTab.webView
                     if (wv != null && wv.canGoBack()) wv.goBack() else activity.finish()
                 }, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = scheme.onSurface, modifier = Modifier.size(21.dp))
                 }
-                ProviderMark(provider = provider, size = 20.dp, color = provider.brandColor)
-                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = provider.displayName,
+                    text = "Web apps",
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold),
                     color = scheme.onSurface,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(start = 6.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 IconButton(
                     onClick = {
-                        error = null
-                        webView?.let { wv -> if (wv.url.isNullOrBlank()) wv.loadUrl(startUrl) else wv.reload() }
-                            ?: run { webKey++ }
+                        activeTab.error = null
+                        val wv = activeTab.webView
+                        if (wv != null) {
+                            if (wv.url.isNullOrBlank()) wv.loadUrl(activeTab.currentUrl) else wv.reload()
+                        }
                     },
                     modifier = Modifier.size(44.dp),
                 ) {
@@ -529,17 +680,24 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = scheme.surfaceContainerHigh) {
                         DropdownMenuItem(
                             text = { Text("Desktop site", style = MaterialTheme.typography.bodyMedium) },
-                            leadingIcon = { Icon(if (desktop) Icons.Filled.Check else Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            leadingIcon = { Icon(if (activeTab.desktop) Icons.Filled.Check else Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = {
-                                desktop = !desktop
-                                prefs.edit().putBoolean("desktop_${provider.name}", desktop).apply()
+                                activeTab.desktop = !activeTab.desktop
+                                prefs.edit().putBoolean("desktop_${active.name}", activeTab.desktop).apply()
                                 menuOpen = false
+                                val wv = activeTab.webView
+                                val wanted = WebTargets.userAgent(activeTab.desktop)
+                                if (wv != null && wv.settings.userAgentString != wanted) {
+                                    wv.settings.userAgentString = wanted
+                                    activeTab.error = null
+                                    wv.reload()
+                                }
                             },
                         )
                         DropdownMenuItem(
                             text = { Text("Open in browser", style = MaterialTheme.typography.bodyMedium) },
                             leadingIcon = { Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            onClick = { menuOpen = false; openExternal(currentUrl.takeIf { it.startsWith("http") } ?: startUrl) },
+                            onClick = { menuOpen = false; openExternal(activeTab.currentUrl.takeIf { it.startsWith("http") } ?: WebTargets.homeUrl(active)) },
                         )
                         DropdownMenuItem(
                             text = { Text("Copy link", style = MaterialTheme.typography.bodyMedium) },
@@ -547,7 +705,7 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                             onClick = {
                                 menuOpen = false
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Link", currentUrl))
+                                cm.setPrimaryClip(ClipData.newPlainText("Link", activeTab.currentUrl))
                                 scope.launch { snackbar.showSnackbar("Link copied") }
                             },
                         )
@@ -565,9 +723,12 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                 }
             }
 
-            if (loading && progress in 1..99) {
+            // Model switcher: ChatGPT · Claude · Gemini, one screen, instant switching.
+            WebTabBar(active = active, onSelect = { p -> activeName = p.name })
+
+            if (activeTab.loading && activeTab.progress in 1..99) {
                 LinearProgressIndicator(
-                    progress = { progress / 100f },
+                    progress = { activeTab.progress / 100f },
                     modifier = Modifier.fillMaxWidth().height(2.dp),
                     color = scheme.primary,
                     trackColor = scheme.surfaceContainerHighest,
@@ -583,21 +744,30 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                     .imePadding()
                     .navigationBarsPadding(),
             ) {
-                if (error != null) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        // Hosting the WebViews inside a FrameLayout avoids a Compose AndroidView
+                        // measure quirk on some WebView builds where the layout viewport
+                        // height collapses to 0 (100vh = 0), which breaks Gemini's layout.
+                        android.widget.FrameLayout(ctx).also { container = it }
+                    },
+                )
+                activeTab.error?.let { message ->
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp),
+                        modifier = Modifier.fillMaxSize().background(scheme.surface).padding(horizontal = 32.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = "Can't reach ${provider.displayName}",
+                            text = "Can't reach ${active.displayName}",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = scheme.onSurface,
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = error.orEmpty(),
+                            text = message,
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -607,83 +777,12 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                         Spacer(Modifier.height(18.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(onClick = {
-                                error = null
-                                val wv = webView
-                                if (wv == null) webKey++ else wv.loadUrl(currentUrl.takeIf { it.startsWith("http") } ?: startUrl)
+                                activeTab.error = null
+                                val wv = activeTab.webView
+                                wv?.loadUrl(activeTab.currentUrl.takeIf { it.startsWith("http") } ?: WebTargets.homeUrl(active))
                             }, shape = RoundedCornerShape(24.dp)) { Text("Retry") }
-                            TextButton(onClick = { openExternal(currentUrl.takeIf { it.startsWith("http") } ?: startUrl) }) { Text("Open in browser") }
+                            TextButton(onClick = { openExternal(activeTab.currentUrl.takeIf { it.startsWith("http") } ?: WebTargets.homeUrl(active)) }) { Text("Open in browser") }
                         }
-                    }
-                } else {
-                    key(webKey) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { ctx ->
-                                // Hosting the WebView inside a FrameLayout avoids a Compose AndroidView
-                                // measure quirk on some WebView builds where the layout viewport
-                                // height collapses to 0 (100vh = 0), which breaks Gemini's layout.
-                                val host = android.widget.FrameLayout(ctx)
-                                val wv = WebView(ctx)
-                                host.addView(wv, android.widget.FrameLayout.LayoutParams(
-                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                ))
-                                wv.apply {
-                                    configureWebView(
-                                        webView = this,
-                                        provider = provider,
-                                        desktop = desktop,
-                                        activity = activity,
-                                        onProgress = { p ->
-                                            progress = p
-                                            if (p >= 100) loading = false else if (p > 0) loading = true
-                                        },
-                                        onError = { msg, isFatal ->
-                                            if (isFatal) {
-                                                error = msg
-                                                loading = false
-                                            } else if (msg == null) {
-                                                error = null
-                                            }
-                                        },
-                                        onPageFinished = { wv, url ->
-                                            loading = false
-                                            if (!url.isNullOrBlank() && url.startsWith("http")) currentUrl = url
-                                            if (initialPrompt.isNotBlank() && !prefilled && WebTargets.isProviderHost(provider, url)) {
-                                                // Composer hydration can take several seconds (cookie banners, JS boot).
-                                                // Poll up to ~18s before falling back to the clipboard suggestion.
-                                                fun attempt() {
-                                                    if (prefilled || prefillAttempts.get() >= 18) {
-                                                        if (!prefilled) scope.launch { snackbar.showSnackbar("Question copied — long-press to paste") }
-                                                        return
-                                                    }
-                                                    prefillAttempts.incrementAndGet()
-                                                    wv.evaluateJavascript(WebTargets.prefillScript(provider, initialPrompt)) { result ->
-                                                        if (result?.trim('"') == "true") prefilled = true
-                                                        else wv.postDelayed({ attempt() }, 1000L)
-                                                    }
-                                                }
-                                                wv.postDelayed({ attempt() }, 900L)
-                                            }
-                                        },
-                                    )
-                                    currentUrl = startUrl
-                                    webView = this@apply
-                                    loadUrl(startUrl)
-                                }
-                                host
-                            },
-                            update = { /* state handled by callbacks */ },
-                            onRelease = { host ->
-                                val wv = host.getChildAt(0) as? WebView
-                                host.removeAllViews()
-                                if (wv != null) {
-                                    if (webView === wv) webView = null
-                                    wv.stopLoading()
-                                    wv.destroy()
-                                }
-                            },
-                        )
                     }
                 }
                 SnackbarHost(
@@ -714,10 +813,9 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                         var u = linkInput.trim()
                         if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://$u"
                         openLinkDialog = false
-                        error = null
-                        currentUrl = u
-                        val wv = webView
-                        if (wv == null) webKey++ else wv.loadUrl(u)
+                        activeTab.error = null
+                        activeTab.currentUrl = u
+                        activeTab.webView?.loadUrl(u)
                     },
                 ) { Text("Open") }
             },
@@ -736,11 +834,24 @@ private fun WebScreen(provider: ProviderId, initialPrompt: String, activity: Web
                     CookieManager.getInstance().removeAllCookies(null)
                     CookieManager.getInstance().flush()
                     WebStorage.getInstance().deleteAllData()
-                    val wv = webView
-                    wv?.clearCache(true)
-                    wv?.clearHistory()
-                    currentUrl = startUrl
-                    webKey++
+                    tabs.values.forEach { state ->
+                        val home = WebTargets.homeUrl(state.provider)
+                        state.currentUrl = home
+                        state.progress = 0
+                        state.loading = true
+                        state.error = null
+                        state.prefilled = false
+                        state.prefillAttempts = 0
+                        state.baseline = ""
+                        state.lastUrl = ""
+                        state.primed = false
+                        state.lastPublished.set("")
+                        state.webView?.let { wv ->
+                            wv.clearCache(true)
+                            wv.clearHistory()
+                            wv.loadUrl(home)
+                        }
+                    }
                 }) { Text("Clear", color = scheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },

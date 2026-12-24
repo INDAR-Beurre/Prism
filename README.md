@@ -4,7 +4,7 @@
 
 <p>
 <img alt="Platform" src="https://img.shields.io/badge/Android-14%2B-3DDC84?logo=android&logoColor=white" />
-<img alt="Version" src="https://img.shields.io/badge/release-v1.4-4C7A4C" />
+<img alt="Version" src="https://img.shields.io/badge/release-v1.5-4C7A4C" />
 <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white" />
 <img alt="Design" src="https://img.shields.io/badge/design-MaterialGlass-9AA79A" />
 </p>
@@ -15,13 +15,14 @@
 
 | Release | APK | Notes |
 | --- | --- | --- |
-| **v1.4 (latest)** | **[Prism-v1.4.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.4/Prism-v1.4.apk)** | Web replies land in Compare + New chat — answers from a provider's embedded web app are captured and merged into Prism's comparison; top-bar New chat button resets to a fresh conversation |
+| **v1.5 (latest)** | **[Prism-v1.5.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.5/Prism-v1.5.apk)** | Web app tabs — switch between ChatGPT, Claude, and Gemini inside one web screen; each tab keeps its own session and page alive, with the question prefilled in each |
+| v1.4 | [Prism-v1.4.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.4/Prism-v1.4.apk) | Web replies land in Compare + New chat — answers from a provider's embedded web app are captured and merged into Prism's comparison; top-bar New chat button resets to a fresh conversation |
 | v1.3 | [Prism-v1.3.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.3/Prism-v1.3.apk) | Web apps — open ChatGPT, Claude, or Gemini's real web UI inside Prism, with your own sign-in, prompt prefill, and one-tap access |
 | v1.2 | [Prism-v1.2.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.2/Prism-v1.2.apk) | Prism Air — spaced-out minimal redesign, Apple-style motion, icon-first chrome, minimal Connect page |
 | v1.1 | [Prism-v1.1.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1.1/Prism-v1.1.apk) | Prism 2.0 — Aurora Glass Studio + 20 features |
 | v1 | [Prism-v1.0.apk](https://github.com/INDAR-Beurre/Prism/releases/download/v1/Prism-v1.0.apk) | First release — Triptych Lens |
 
-Android 14 (API 34) or newer. `adb install -r Prism-v1.4.apk` — or copy the APK to your phone and tap it. Release builds are signed with a local debug key (see Build).
+Android 14 (API 34) or newer. `adb install -r Prism-v1.5.apk` — or copy the APK to your phone and tap it. Release builds are signed with a local debug key (see Build).
 
 ---
 
@@ -51,6 +52,7 @@ Android 14 (API 34) or newer. `adb install -r Prism-v1.4.apk` — or copy the AP
 <tr>
 <td><img src="screenshots/web_reply_in_compare.png" alt="Web reply in Compare" /><br/><sub><b>Web reply</b> — web-app answers merge into Compare, labeled Web app</sub></td>
 <td><img src="screenshots/new_chat_hero.png" alt="New chat" /><br/><sub><b>New chat</b> — resets to the start screen</sub></td>
+<td><img src="screenshots/web_apps_tabs.png" alt="Web app tabs" /><br/><sub><b>Tabs</b> — switch ChatGPT · Claude · Gemini in one screen</sub></td>
 <td><img src="screenshots/web_apps_claude.png" alt="Claude web" /><br/><sub><b>Claude web</b> — claude.ai sign-in and chat</sub></td>
 <td><img src="screenshots/web_apps_gemini.png" alt="Gemini web" /><br/><sub><b>Gemini web</b> — gemini.google.com with consent</sub></td>
 <td><img src="screenshots/templates_sheet.png" alt="Templates" /><br/><sub><b>Templates</b> — structured prompts in one tap</sub></td>
@@ -69,6 +71,7 @@ Android 14 (API 34) or newer. `adb install -r Prism-v1.4.apk` — or copy the AP
 - **On-device insights.** Shared and distinctive terms, all local.
 - **Minimal by construction.** Top bar is the wordmark and two icons. Cards are one surface. Text is trimmed to what you need to decide what to read next.
 - **Web apps, in-app.** Each provider's real web UI (chatgpt.com, claude.ai, gemini.google.com) opens inside Prism with its own persistent session — sign in once per provider. The current question is prefilled into the web composer automatically (never auto-submitted), with clipboard fallback. Overflow menu: Desktop site, Open in browser, Copy link, Open link…, Clear site data.
+- **One screen, three tabs.** The embedded web apps live in a single Web apps screen with a segmented ChatGPT · Claude · Gemini switcher. Each provider's page stays alive in its own WebView, so switching is instant and keeps scroll position, in-flight replies, and your sign-in. The current question is prefilled into each provider as you open its tab.
 - **Web replies land in Compare.** When you send a question in a provider's web app, the answer is captured from the page and merged into Prism's comparison as that provider's lane (labeled **Web app**). Same question → fills the lane in place; a new question → starts a new turn under the question you typed on the web.
 - **New chat.** A single tap on the compose icon in the top bar (or the overflow menu) banks the current conversation and returns to the empty start screen with fresh lanes.
 - **Motion that respects the system.** Apple-HIG-style springs (standard, gentle, bouncy, spatial), staggered card appearance, press-scale without ripples, and `LocalReduceMotion` honoring the OS animator scale.
@@ -166,6 +169,7 @@ Use your own Google OAuth client (installed-app type) for Gemini sign-in, or con
 | --- | --- | --- |
 | [v1](https://github.com/INDAR-Beurre/Prism/releases/tag/v1) | Prism 1.0 | Triptych Lens — side-by-side comparison, OAuth + API keys, Keystore vault, judge |
 | [v1.1](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.1) | Prism 2.0 | Aurora Glass Studio, 20 features, critic pass |
+| [v1.5](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.5) | Web app tabs | ChatGPT · Claude · Gemini tab switcher inside the web apps screen; each tab keeps its WebView, session, and page state alive |
 | [v1.4](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.4) | Web replies + New chat | Web-app answers captured into Compare (Web app lane, same-turn merge or new turn), top-bar New chat reset |
 | [v1.3](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.3) | Web apps | Embedded provider web UIs (ChatGPT, Claude, Gemini), persistent per-provider sign-in, prompt prefill, desktop-site toggle, clear site data |
 | [v1.2](https://github.com/INDAR-Beurre/Prism/releases/tag/v1.2) | Prism Air | Spaced-out minimal redesign, motion overhaul, icon-first chrome, minimal Connections |
