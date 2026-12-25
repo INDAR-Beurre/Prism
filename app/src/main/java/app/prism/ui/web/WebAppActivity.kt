@@ -387,13 +387,13 @@ private fun WebTabBar(active: ProviderId, onSelect: (ProviderId) -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 12.dp)
             .padding(top = 2.dp, bottom = 8.dp)
             .height(44.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(scheme.surfaceContainerHigh),
     ) {
-        val slot = maxWidth / 3f
+        val slot = maxWidth / ProviderId.entries.size.toFloat()
         val density = LocalDensity.current
         Box(
             modifier = Modifier
@@ -425,12 +425,12 @@ private fun WebTabBar(active: ProviderId, onSelect: (ProviderId) -> Unit) {
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        ProviderMark(provider = p, size = 15.dp, color = if (selected) scheme.onPrimary else p.brandColor)
+                        ProviderMark(provider = p, size = 14.dp, color = if (selected) scheme.onPrimary else p.brandColor)
                         Text(
                             text = p.displayName,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                             color = fg,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

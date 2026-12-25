@@ -96,6 +96,28 @@ object ProviderPayloads {
         })
     }
 
+    /** OpenAI-compatible chat-completions body used by DeepSeek's API. */
+    fun buildDeepSeekBody(model: String, systemPrompt: String, messages: List<ChatMessage>, images: List<String>): String {
+        val arr = JsonArray()
+        if (systemPrompt.isNotBlank()) {
+            arr.add(JsonObject().apply {
+                addProperty("role", "system")
+                addProperty("content", systemPrompt)
+            })
+        }
+        messages.forEach { m ->
+            arr.add(JsonObject().apply {
+                addProperty("role", m.role)
+                addProperty("content", m.text)
+            })
+        }
+        return gson.toJson(JsonObject().apply {
+            addProperty("model", model)
+            addProperty("stream", true)
+            add("messages", arr)
+        })
+    }
+
     /** Returns inner `request` object shared by AI Studio and Code Assist (`request` field). */
     fun buildGeminiInnerRequest(systemPrompt: String, messages: List<ChatMessage>, images: List<String>): JsonObject {
         val contents = JsonArray()

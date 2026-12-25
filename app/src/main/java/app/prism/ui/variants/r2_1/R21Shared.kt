@@ -257,19 +257,22 @@ internal fun signInLabelR21(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
     ProviderId.GEMINI -> "Sign in with Google"
-}
+
+    ProviderId.DEEPSEEK -> "Add API key"}
 
 internal fun apiKeyHintR21(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "sk-…"
     ProviderId.CLAUDE -> "sk-ant-…"
     ProviderId.GEMINI -> "AIza…"
-}
+
+    ProviderId.DEEPSEEK -> "sk-…"}
 
 internal fun apiKeyDomainR21(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "platform.openai.com/api-keys"
     ProviderId.CLAUDE -> "console.anthropic.com/settings/keys"
     ProviderId.GEMINI -> "aistudio.google.com/apikey"
-}
+
+    ProviderId.DEEPSEEK -> "platform.deepseek.com/api_keys"}
 
 internal const val BILLING_FOOTNOTE =
     "Account sign-in uses your subscription plan through the provider's official OAuth flow " +

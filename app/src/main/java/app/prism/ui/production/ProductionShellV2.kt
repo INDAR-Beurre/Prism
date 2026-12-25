@@ -364,6 +364,7 @@ private fun GlassScope.CompareV2(data: VariantData, callbacks: VariantCallbacks)
                 ProviderId.CHATGPT -> 1
                 ProviderId.CLAUDE -> 2
                 ProviderId.GEMINI -> 3
+                ProviderId.DEEPSEEK -> 4
             }
             LensSegmentedBarV2(
                 selectedTab = selectedTab,
@@ -374,7 +375,8 @@ private fun GlassScope.CompareV2(data: VariantData, callbacks: VariantCallbacks)
                         0 -> ""
                         1 -> ProviderId.CHATGPT.name
                         2 -> ProviderId.CLAUDE.name
-                        else -> ProviderId.GEMINI.name
+                        3 -> ProviderId.GEMINI.name
+                        else -> ProviderId.DEEPSEEK.name
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -866,7 +868,9 @@ private fun ProviderBlockV2(connection: ProviderConnection, included: Boolean, c
                         ProviderId.GEMINI -> "Use your Google account (Gemini plan or Code Assist tier) via secure OAuth, or paste an AI Studio API key."
                         ProviderId.CHATGPT -> "Use your ChatGPT Plus/Pro subscription via OpenAI sign-in, or a platform API key."
                         ProviderId.CLAUDE -> "Use your Claude Pro/Max subscription via Anthropic sign-in, or an Anthropic API key."
-                    },
+                    
+
+                        ProviderId.DEEPSEEK -> "Paste a DeepSeek API key, or use the embedded DeepSeek web app."},
                     style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -964,16 +968,19 @@ private fun signInLabelV2(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
     ProviderId.GEMINI -> "Sign in with Google"
-}
+
+    ProviderId.DEEPSEEK -> "Add API key"}
 
 private fun apiKeyHintV2(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "sk-…"
     ProviderId.CLAUDE -> "sk-ant-…"
     ProviderId.GEMINI -> "AIza…"
-}
+
+    ProviderId.DEEPSEEK -> "sk-…"}
 
 private fun apiKeyDomainV2(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "platform.openai.com/api-keys"
     ProviderId.CLAUDE -> "console.anthropic.com/settings/keys"
     ProviderId.GEMINI -> "aistudio.google.com/apikey"
-}
+
+    ProviderId.DEEPSEEK -> "platform.deepseek.com/api_keys"}

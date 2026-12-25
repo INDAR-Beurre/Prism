@@ -31,6 +31,9 @@ import app.prism.data.store.PersistedChat
 import app.prism.data.store.PersistedLane
 import app.prism.data.store.PersistedTurn
 import app.prism.ui.variant.FeatureUiState
+import app.prism.ui.web.WebRelayBus
+import app.prism.ui.web.WebRelayRequest
+import app.prism.ui.web.WebRelayUpdate
 import app.prism.ui.web.WebReply
 import app.prism.ui.web.WebReplyBus
 import app.prism.ui.variant.ImageAttachmentUi
@@ -135,6 +138,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     private val rewriteJobs = mutableMapOf<ProviderId, Job>()
     private var activeTurnId: String = ""
     private var turnToken: String = UUID.randomUUID().toString()
+    private var turnStartedAtMs: Long = 0L
     private var oauthJob: Job? = null
     private var manualChannel: Channel<String>? = null
     private val imageBase64 = mutableMapOf<String, String>()
@@ -142,6 +146,9 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             WebReplyBus.replies.collect { reply -> ingestWebReply(reply) }
+        }
+        viewModelScope.launch {
+            WebRelayBus.updates.collect { update -> onRelayUpdate(update) }
         }
         viewModelScope.launch(Dispatchers.IO) {
             val conns = credentialStore.allConnections()
@@ -187,7 +194,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
                         enabledProviders = savedEnabled ?: s.enabledProviders,
                         features = fx.copy(usageStats = usage),
                         templates = templates,
-                        page = if (conns.none { it.isConnected } && !demo) VariantPage.Connect else s.page,
+                        page = s.page,
                     )
                 }
             }
@@ -290,6 +297,10 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     /* ----------------------- OAuth ----------------------- */
 
     fun startOAuth(provider: ProviderId, copyCodeOnly: Boolean = false) {
+        if (provider == ProviderId.DEEPSEEK) {
+            emitEvent("DeepSeek uses an API key or the embedded Web app — no account sign-in here.")
+            return
+        }
         cancelOAuth()
         val manual = Channel<String>(Channel.BUFFERED)
         manualChannel = manual
@@ -344,12 +355,16 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || _uiState.value.streaming) return
         val targets = ProviderId.entries.filter { it in _uiState.value.enabledProviders }
-        val usable = targets.filter { credentialStore.isConnected(it) || _uiState.value.demoMode }
-        if (usable.isEmpty()) {
+        if (targets.isEmpty()) {
             _uiState.update { it.copy(page = VariantPage.Connect) }
-            emitEvent("Connect at least one account or enable Demo mode first")
+            emitEvent("Enable at least one model first")
             return
         }
+        val demo = _uiState.value.demoMode
+        // Connected providers stream natively (API/OAuth). Everything else answers through its
+        // embedded web app, unless Demo mode is on (demo samples for unconnected providers).
+        val relayTargets = if (demo) emptyList() else targets.filter { !credentialStore.isConnected(it) }
+        val streamTargets = targets.filter { it !in relayTargets }
 
         cancelAllLaneJobs()
         val imagesSnapshot = _uiState.value.features.attachedImages.mapNotNull { img -> imageBase64[img.id] }
@@ -366,19 +381,39 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         activeTurnId = newTurnId
         val newToken = UUID.randomUUID().toString()
         turnToken = newToken
+        turnStartedAtMs = System.currentTimeMillis()
         val blindLabels = BlindLabeler.assign(newTurnId.hashCode().toLong())
 
         val initialLanes = ProviderId.entries.map { p ->
-            LaneUi(
-                provider = p,
-                status = if (p !in usable) LaneStatus.IDLE else LaneStatus.CONNECTING,
-                excluded = p !in usable,
-                text = "",
-                modelId = credentialStore.modelId(p),
-                authLabel = if (!credentialStore.isConnected(p) && _uiState.value.demoMode) "Demo (offline sample)"
-                    else if (credentialStore.preferredAuth(p) == AuthMethod.OAUTH_SUBSCRIPTION) "Account sign-in" else "API key",
-                connected = credentialStore.isConnected(p) || _uiState.value.demoMode,
-            )
+            when {
+                p !in targets -> LaneUi(
+                    provider = p,
+                    status = LaneStatus.IDLE,
+                    excluded = true,
+                    text = "",
+                    modelId = credentialStore.modelId(p),
+                    connected = credentialStore.isConnected(p),
+                )
+                p in relayTargets -> LaneUi(
+                    provider = p,
+                    status = LaneStatus.CONNECTING,
+                    excluded = false,
+                    text = "",
+                    modelId = "web",
+                    authLabel = "Web app",
+                    connected = true,
+                )
+                else -> LaneUi(
+                    provider = p,
+                    status = LaneStatus.CONNECTING,
+                    excluded = false,
+                    text = "",
+                    modelId = credentialStore.modelId(p),
+                    authLabel = if (!credentialStore.isConnected(p) && demo) "Demo (offline sample)"
+                        else if (credentialStore.preferredAuth(p) == AuthMethod.OAUTH_SUBSCRIPTION) "Account sign-in" else "API key",
+                    connected = credentialStore.isConnected(p) || demo,
+                )
+            }
         }
 
         prefs.edit().remove("draft_text").apply()
@@ -413,7 +448,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
 
         val parent = viewModelScope.launch {
             supervisorScope {
-                val children = usable.map { p ->
+                val children = streamTargets.map { p ->
                     launch {
                         laneJobs[p] = currentCoroutineContext().job
                         try {
@@ -427,11 +462,55 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
                 children.joinAll()
             }
             if (tokenCurrent(newToken)) {
-                persistActiveTurn(priorTurns, newTurnId)
-                _uiState.update { it.copy(streaming = false) }
+                // Web-relay lanes finish asynchronously through onRelayUpdate.
+                if (_uiState.value.lanes.none { it.isActive }) {
+                    persistActiveTurn(priorTurns, newTurnId)
+                    _uiState.update { it.copy(streaming = false) }
+                } else {
+                    syncStreamingFlag()
+                }
             }
         }
         turnSupervisor = parent
+        if (relayTargets.isNotEmpty()) {
+            WebRelayBus.submit(WebRelayRequest(id = newToken, prompt = trimmed, providers = relayTargets))
+        }
+    }
+
+    /** Applies a web-relay lane update (connecting / streaming / done / error) to the active turn. */
+    private fun onRelayUpdate(u: WebRelayUpdate) {
+        if (u.id != turnToken) return
+        val elapsed = (System.currentTimeMillis() - turnStartedAtMs).coerceAtLeast(0L)
+        _uiState.update { s ->
+            val lanes = s.lanes.map { l ->
+                if (l.provider != u.provider) l else when (u.status) {
+                    LaneStatus.CONNECTING -> l.copy(
+                        status = LaneStatus.CONNECTING, authLabel = "Web app", modelId = "web",
+                        errorMessage = null, excluded = false, connected = true,
+                    )
+                    LaneStatus.STREAMING -> l.copy(
+                        status = LaneStatus.STREAMING, text = u.text, authLabel = "Web app", modelId = "web",
+                        errorMessage = null, tokensOut = u.text.length / 4, elapsedMs = elapsed,
+                    )
+                    LaneStatus.DONE -> l.copy(
+                        status = LaneStatus.DONE, text = u.text, authLabel = "Web app", modelId = "web",
+                        errorMessage = null, tokensOut = u.text.length / 4, elapsedMs = elapsed,
+                    )
+                    LaneStatus.ERROR -> l.copy(
+                        status = LaneStatus.ERROR, authLabel = "Web app", modelId = "web",
+                        errorMessage = u.error ?: "${u.provider.displayName} web didn't answer.",
+                        elapsedMs = elapsed,
+                    )
+                    else -> l
+                }
+            }
+            s.copy(lanes = lanes, streaming = lanes.any { it.isActive })
+        }
+        val state = _uiState.value
+        if (state.lanes.none { it.isActive }) {
+            persistActiveTurn(state.turns, activeTurnId)
+            _uiState.update { it.copy(streaming = false) }
+        }
     }
 
     private fun tokenCurrent(token: String): Boolean = token == turnToken
@@ -519,13 +598,25 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopAll() {
+        val token = turnToken
         persistActiveTurn(_uiState.value.turns, activeTurnId)
+        WebRelayBus.cancel(token)
         cancelAllLaneJobs()
         _uiState.update { s -> s.copy(streaming = false, lanes = s.lanes.map { l -> if (l.isActive) l.copy(status = LaneStatus.CANCELLED) else l }) }
         persistActiveTurn(_uiState.value.turns, activeTurnId)
     }
 
     fun stopLane(provider: ProviderId) {
+        val lane = _uiState.value.lanes.firstOrNull { it.provider == provider }
+        if (lane?.authLabel == "Web app") {
+            WebRelayBus.cancel(turnToken, provider)
+            _uiState.update { s -> s.copy(lanes = s.lanes.map { l -> if (l.provider == provider && l.isActive) l.copy(status = LaneStatus.CANCELLED) else l }) }
+            if (_uiState.value.lanes.none { it.isActive }) {
+                _uiState.update { it.copy(streaming = false) }
+                persistActiveTurn(_uiState.value.turns, activeTurnId)
+            }
+            return
+        }
         networkClients.cancelProvider(provider)
         laneJobs[provider]?.cancel()
         _uiState.update { s -> s.copy(lanes = s.lanes.map { l -> if (l.provider == provider && l.isActive) l.copy(status = LaneStatus.CANCELLED) else l }) }
@@ -537,8 +628,23 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
 
     fun retryLane(provider: ProviderId) {
         if (_uiState.value.prompt.isBlank()) return
-        if (!credentialStore.isConnected(provider) && !_uiState.value.demoMode) {
-            _uiState.update { it.copy(page = VariantPage.Connect) }; emitEvent("Connect ${provider.displayName} first"); return
+        val currentLane = _uiState.value.lanes.firstOrNull { it.provider == provider }
+        val useWebRelay = currentLane?.authLabel == "Web app" ||
+            (!credentialStore.isConnected(provider) && !_uiState.value.demoMode)
+        if (useWebRelay) {
+            val token = turnToken
+            WebRelayBus.cancel(token, provider)
+            turnStartedAtMs = System.currentTimeMillis()
+            _uiState.update { s ->
+                s.copy(streaming = true, lanes = s.lanes.map { l ->
+                    if (l.provider == provider) l.copy(
+                        status = LaneStatus.CONNECTING, text = "", errorMessage = null, elapsedMs = 0,
+                        authLabel = "Web app", modelId = "web", excluded = false, connected = true,
+                    ) else l
+                })
+            }
+            WebRelayBus.submit(WebRelayRequest(id = token, prompt = _uiState.value.prompt, providers = listOf(provider)))
+            return
         }
         laneJobs[provider]?.cancel()
         networkClients.cancelProvider(provider)
@@ -606,6 +712,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
         }
         activeTurnId = ""
         imageBase64.clear()
+        WebRelayBus.resetAll()
         emitEvent("New chat")
     }
 
@@ -725,6 +832,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openChat(id: String) {
         stopAll()
+        WebRelayBus.resetAll()
         val chat = chatStore.load(id) ?: return
         val lastTurn = chat.turns.lastOrNull()
         val restored = lastTurn?.lanes?.map { it.toUi() } ?: emptyList()
@@ -809,7 +917,7 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
             s.copy(features = s.features.copy(blindMode = next))
         }
         prefs.edit().putBoolean("blind_mode", _uiState.value.features.blindMode).apply()
-        emitEvent(if (_uiState.value.features.blindMode) "Blind mode on — models are anonymized as A/B/C" else "Blind mode off — showing model names")
+        emitEvent(if (_uiState.value.features.blindMode) "Blind mode on — model names are hidden" else "Blind mode off — showing model names")
     }
 
     fun revealBlind() {

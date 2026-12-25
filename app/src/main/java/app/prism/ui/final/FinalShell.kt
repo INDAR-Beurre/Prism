@@ -242,7 +242,7 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
     var refineLane by remember { mutableStateOf<ProviderId?>(null) }
     var webChooserOpen by remember { mutableStateOf(false) }
 
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { ProviderId.entries.size })
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             if (focusedName.isNotBlank()) {
@@ -254,23 +254,22 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
     LaunchedEffect(data.prompt) { viewingTurnId = ""; fx.onSelectTurn("") }
     LaunchedEffect(focused) { if (focused == null) immersive = false }
 
-    val usableTargets = ProviderId.entries.filter { p ->
-        p in data.enabledProviders && (data.demoMode || data.connections.firstOrNull { it.provider == p }?.isConnected == true)
-    }
+    val usableTargets = ProviderId.entries.filter { p -> p in data.enabledProviders }
     val streamingCount = activeLanes.count { it.isActive }
     val doneCount = activeLanes.count { it.status == LaneStatus.DONE }
     val subtitle = when {
         streamingCount > 0 -> "$streamingCount streaming · $doneCount done"
-        isBlind -> "Blind A/B/C · ${usableTargets.size} ready"
+        isBlind -> "Blind labels · ${usableTargets.size} ready"
         data.demoMode -> "Demo mode · ${usableTargets.size} ready"
-        usableTargets.size == 0 -> "No models ready"
+        usableTargets.size == 0 -> "No models enabled"
         else -> "${usableTargets.size} model${if (usableTargets.size == 1) "" else "s"} ready"
     }
     val composerHint = when (usableTargets.size) {
+        4 -> "Ask all four…"
         3 -> "Ask all three…"
         2 -> "Ask two…"
         1 -> "Ask ${usableTargets[0].displayName}…"
-        else -> "Connect a model…"
+        else -> "Enable a model…"
     }
     val hasAnyAnswer = activeLanes.any { it.text.isNotBlank() || it.isActive || it.errorMessage != null }
     val showEmpty = !hasAnyAnswer && activePrompt.isBlank()
@@ -659,8 +658,8 @@ private fun HeroAir(onStarterClick: (String) -> Unit) {
     }
     Column(modifier = Modifier.fillMaxWidth().padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier.height(6.dp))
-        Text("Three models.\nOne question.", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, lineHeight = 34.sp), color = scheme.onSurface)
-        Text("ChatGPT, Claude, and Gemini answer in parallel.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+        Text("Four models.\nOne question.", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, lineHeight = 34.sp), color = scheme.onSurface)
+        Text("ChatGPT, Claude, Gemini, and DeepSeek answer in parallel.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
         starters.forEach { starter ->
             Surface(color = scheme.surfaceContainerLow, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { onStarterClick(starter) }) {
@@ -782,11 +781,17 @@ private fun GlassScope.ConnectAir(data: VariantData, callbacks: VariantCallbacks
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                Button(onClick = { callbacks.onSignInOAuth(provider) }, shape = RoundedCornerShape(24.dp), modifier = Modifier.height(46.dp).weight(1f)) {
-                                    Text("Sign in with ${if (provider == ProviderId.GEMINI) "Google" else provider.displayName}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
-                                }
-                                IconButton(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, modifier = Modifier.size(44.dp)) {
-                                    Icon(Icons.Outlined.Key, contentDescription = "API key", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                                if (provider == ProviderId.DEEPSEEK) {
+                                    Button(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, shape = RoundedCornerShape(24.dp), modifier = Modifier.height(46.dp).weight(1f)) {
+                                        Text("Add API key", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                                    }
+                                } else {
+                                    Button(onClick = { callbacks.onSignInOAuth(provider) }, shape = RoundedCornerShape(24.dp), modifier = Modifier.height(46.dp).weight(1f)) {
+                                        Text("Sign in with ${if (provider == ProviderId.GEMINI) "Google" else provider.displayName}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                                    }
+                                    IconButton(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, modifier = Modifier.size(44.dp)) {
+                                        Icon(Icons.Outlined.Key, contentDescription = "API key", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                                    }
                                 }
                                 IconButton(onClick = { context.startActivity(WebAppActivity.intent(context, provider)) }, modifier = Modifier.size(44.dp)) {
                                     Icon(Icons.Filled.Language, contentDescription = "Open ${provider.displayName} web", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
@@ -850,7 +855,7 @@ private fun TurnChipAir(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Four-segment tab bar with a spring-driven sliding pill: Compare · ChatGPT · Claude · Gemini. */
+/** Segmented tab bar with a spring-driven sliding pill: All · each enabled provider. */
 @Composable
 private fun AirTabBar(
     selectedTab: Int,
@@ -872,7 +877,7 @@ private fun AirTabBar(
     BoxWithConstraints(
         modifier = modifier.height(46.dp).clip(RoundedCornerShape(23.dp)).background(scheme.surfaceContainerHigh),
     ) {
-        val slot = maxWidth / 4f
+        val slot = maxWidth / tabLabels.size.toFloat()
         Box(
             modifier = Modifier
                 .offset { IntOffset(with(density) { (slot * fraction + 3.dp).toPx() }.toInt(), 0) }
@@ -970,7 +975,13 @@ private fun SummaryCardAir(
                 lane.excluded && lane.status == LaneStatus.IDLE -> Text("Not asked this turn.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 lane.status == LaneStatus.ERROR -> Text(lane.errorMessage?.takeIf { it.isNotBlank() } ?: "No response.", style = MaterialTheme.typography.bodyMedium, color = scheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 lane.text.isBlank() -> Text(
-                    if (lane.status == LaneStatus.CONNECTING || lane.status == LaneStatus.STREAMING) (if (demo) "Streaming sample…" else "Connecting…") else if (!lane.connected) "Account not connected." else "No answer yet.",
+                    when {
+                        lane.authLabel == "Web app" && lane.isActive -> "Opening ${lane.provider.displayName} web…"
+                        lane.status == LaneStatus.CONNECTING || lane.status == LaneStatus.STREAMING -> if (demo) "Streaming sample…" else "Connecting…"
+                        lane.status == LaneStatus.CANCELLED -> "Stopped."
+                        !lane.connected -> "Account not connected."
+                        else -> "No answer yet."
+                    },
                     style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                 )
                 else -> {
@@ -995,7 +1006,7 @@ private fun SummaryCardAir(
 }
 
 private fun summaryStatus(lane: LaneUi, demo: Boolean): String = when {
-    lane.authLabel == "Web app" && lane.status == LaneStatus.DONE -> "Web app"
+    lane.authLabel == "Web app" && (lane.status == LaneStatus.DONE || lane.status == LaneStatus.CONNECTING) -> "Web app"
     demo && lane.isActive -> "Live"
     demo && lane.status == LaneStatus.DONE -> "Sample"
     lane.status == LaneStatus.STREAMING -> formatSeconds(lane.elapsedMs)
@@ -1088,7 +1099,13 @@ private fun FocusCardAir(
                             }
                         }
                         lane.text.isBlank() -> Text(
-                            if (lane.status == LaneStatus.CONNECTING || lane.status == LaneStatus.STREAMING) (if (demo) "Streaming sample…" else "Waiting for first token…") else if (!lane.connected) "Account not connected." else "Ask below to compare.",
+                            when {
+                                lane.authLabel == "Web app" && lane.isActive -> "Waiting for ${displayName} web…"
+                                lane.status == LaneStatus.CONNECTING || lane.status == LaneStatus.STREAMING -> if (demo) "Streaming sample…" else "Waiting for first token…"
+                                lane.status == LaneStatus.CANCELLED -> "Stopped."
+                                !lane.connected -> "Account not connected."
+                                else -> "Ask below to compare."
+                            },
                             style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant,
                         )
                         else -> {

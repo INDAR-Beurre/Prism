@@ -14,6 +14,8 @@ class WebTargetsTest {
         assertEquals("https://chatgpt.com/", WebTargets.homeUrl(ProviderId.CHATGPT))
         assertEquals("https://claude.ai/new", WebTargets.homeUrl(ProviderId.CLAUDE))
         assertEquals("https://gemini.google.com/app", WebTargets.homeUrl(ProviderId.GEMINI))
+        assertEquals("https://chat.deepseek.com/", WebTargets.homeUrl(ProviderId.DEEPSEEK))
+        assertEquals("chat.deepseek.com", WebTargets.host(ProviderId.DEEPSEEK))
     }
 
     @Test fun `mobile user agent hides webview markers`() {
@@ -98,5 +100,28 @@ class WebTargetsTest {
         assertTrue(WebReplyMerge.shouldKeepNativeLane(nativeActive = true, nativeLength = 500, webLength = 20))
         assertFalse(WebReplyMerge.shouldKeepNativeLane(nativeActive = true, nativeLength = 20, webLength = 500))
         assertFalse(WebReplyMerge.shouldKeepNativeLane(nativeActive = false, nativeLength = 500, webLength = 20))
+    }
+
+    @Test fun `deepseek selectors and submit script exist`() {
+        assertTrue(WebTargets.composerSelectors(ProviderId.DEEPSEEK).contains("#chat-input"))
+        assertTrue(WebTargets.replyScript(ProviderId.DEEPSEEK).contains("ds-markdown"))
+        assertTrue(WebTargets.submitScript(ProviderId.DEEPSEEK).contains("keydown"))
+        assertTrue(WebTargets.sendButtonSelectors(ProviderId.DEEPSEEK).isNotEmpty())
+        ProviderId.entries.forEach { p ->
+            assertTrue(WebTargets.submitScript(p).contains("b.click()"))
+            assertTrue(WebTargets.relaySignInHint(p).isNotBlank())
+        }
+    }
+
+    @Test fun `relay helpers cover hydration consent and submit fallbacks`() {
+        ProviderId.entries.forEach { p ->
+            val hydrated = WebTargets.hydratedScript(p)
+            assertTrue(hydrated.contains("__reactProps"))
+            assertTrue(hydrated.contains("__ngContext__"))
+            assertTrue(WebTargets.readyStateScript().contains("document.readyState"))
+            assertTrue(WebTargets.dismissConsentScript().contains("reject all"))
+            assertTrue(WebTargets.enterScript(p).contains("keyCode"))
+            assertTrue(WebTargets.composerFilledScript(p).contains("querySelector"))
+        }
     }
 }

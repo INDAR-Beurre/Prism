@@ -14,8 +14,8 @@ import kotlin.random.Random
 /** 1. Blind A/B/C anonymization with per-turn randomized label assignment. */
 object BlindLabeler {
     fun assign(seed: Long): Map<ProviderId, String> {
-        val letters = listOf("A", "B", "C").shuffled(Random(seed))
-        val order = listOf(ProviderId.CHATGPT, ProviderId.CLAUDE, ProviderId.GEMINI)
+        val order = ProviderId.entries
+        val letters = order.indices.map { ('A' + it).toString() }.shuffled(Random(seed))
         return order.associateWith { letters[order.indexOf(it)] }
     }
 

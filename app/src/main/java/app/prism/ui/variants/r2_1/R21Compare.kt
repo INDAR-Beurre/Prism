@@ -568,6 +568,7 @@ internal fun GlassScope.CompareR21(data: VariantData, callbacks: VariantCallback
                         ProviderId.CHATGPT -> 1
                         ProviderId.CLAUDE -> 2
                         ProviderId.GEMINI -> 3
+                        ProviderId.DEEPSEEK -> 4
                     }
                     if (!showEmpty) AuroraLensBar(
                         selectedTab = selectedTab,

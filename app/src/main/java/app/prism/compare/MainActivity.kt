@@ -43,6 +43,7 @@ import app.prism.core.model.LaneUi
 import app.prism.core.model.ProviderId
 import app.prism.data.TtsController
 import app.prism.ui.final.FinalShell
+import app.prism.ui.web.WebRelayHost
 import app.prism.ui.final.LocalReduceMotion
 import app.prism.ui.sheets.AppSettingsSheet
 import app.prism.ui.sheets.OAuthSheet
@@ -209,6 +210,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Hidden web-app relay: sends prompts into each provider's real web UI and
+                    // streams the replies back into Compare. Sits behind the opaque Prism UI.
+                    WebRelayHost(modifier = Modifier.matchParentSize())
+
                     val entry = AppShell.winningEntry ?: CleanFallbackShell
 
                     val lanes3 = remember(state.lanes) {

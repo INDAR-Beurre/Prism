@@ -227,6 +227,7 @@ private fun GlassScope.CompareR26(data: VariantData, callbacks: VariantCallbacks
         ProviderId.CHATGPT -> 1
         ProviderId.CLAUDE -> 2
         ProviderId.GEMINI -> 3
+        ProviderId.DEEPSEEK -> 4
     }
 
     if (immersive && focusedLane != null) {
@@ -1709,22 +1710,26 @@ private fun providerBlurb(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with your ChatGPT Plus or Pro plan, or paste a platform API key."
     ProviderId.CLAUDE -> "Sign in with your Claude Pro or Max plan, or paste an Anthropic API key."
     ProviderId.GEMINI -> "Sign in with your Google account, or paste an AI Studio API key."
-}
+
+    ProviderId.DEEPSEEK -> "Add API key"}
 
 private fun signInLabel(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
     ProviderId.GEMINI -> "Sign in with Google"
-}
+
+    ProviderId.DEEPSEEK -> "Add API key"}
 
 private fun apiKeyHint(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "sk-…"
     ProviderId.CLAUDE -> "sk-ant-…"
     ProviderId.GEMINI -> "AIza…"
-}
+
+    ProviderId.DEEPSEEK -> "sk-…"}
 
 private fun apiKeyDomain(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "platform.openai.com/api-keys"
     ProviderId.CLAUDE -> "console.anthropic.com/settings/keys"
     ProviderId.GEMINI -> "aistudio.google.com/apikey"
-}
+
+    ProviderId.DEEPSEEK -> "platform.deepseek.com/api_keys"}

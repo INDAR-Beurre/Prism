@@ -74,14 +74,16 @@ internal fun signInLabel(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
     ProviderId.GEMINI -> "Sign in with Google"
-}
+
+    ProviderId.DEEPSEEK -> "Add API key"}
 
 /** The account name used in the short connect explanation. */
 internal fun signInAccountName(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "ChatGPT"
     ProviderId.CLAUDE -> "Claude"
     ProviderId.GEMINI -> "Google"
-}
+
+    ProviderId.DEEPSEEK -> "DeepSeek"}
 
 /** Material wavy progress bar for streaming panes (never glass). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
