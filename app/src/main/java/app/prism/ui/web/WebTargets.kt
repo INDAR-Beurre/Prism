@@ -11,14 +11,12 @@ object WebTargets {
         ProviderId.CHATGPT -> "https://chatgpt.com/"
         ProviderId.CLAUDE -> "https://claude.ai/new"
         ProviderId.GEMINI -> "https://gemini.google.com/app"
-        ProviderId.DEEPSEEK -> "https://chat.deepseek.com/"
     }
 
     fun host(provider: ProviderId): String = when (provider) {
         ProviderId.CHATGPT -> "chatgpt.com"
         ProviderId.CLAUDE -> "claude.ai"
         ProviderId.GEMINI -> "gemini.google.com"
-        ProviderId.DEEPSEEK -> "chat.deepseek.com"
     }
 
     /**
@@ -53,14 +51,6 @@ object WebTargets {
             "div.ql-editor[contenteditable='true']",
             "div[contenteditable='true']",
         )
-        ProviderId.DEEPSEEK -> listOf(
-            "#chat-input",
-            "textarea#chat-input",
-            "textarea[placeholder*='Message' i]",
-            "textarea[placeholder*='DeepSeek' i]",
-            "textarea",
-            "div[contenteditable='true']",
-        )
     }
 
     /** Send-button candidates per provider, most specific first; submitScript falls back to Enter. */
@@ -80,11 +70,6 @@ object WebTargets {
             "button.send-button",
             "button[aria-label*='Send' i]",
             "button[mattooltip*='Send' i]",
-        )
-        ProviderId.DEEPSEEK -> listOf(
-            "div[role='button'][class*='send' i]",
-            "button[aria-label*='Send' i]",
-            "[class*='send-btn']",
         )
     }
 
@@ -112,11 +97,6 @@ object WebTargets {
                 "model-response .markdown",
                 "message-content.model-response-text",
                 "model-response",
-            )
-            ProviderId.DEEPSEEK -> listOf(
-                ".ds-markdown",
-                "[class*='ds-markdown']",
-                "div[class*='markdown']",
             )
         }
         val list = selectors.joinToString(",") { "\"$it\"" }
@@ -156,10 +136,6 @@ object WebTargets {
             ProviderId.GEMINI -> listOf(
                 "user-query .query-text",
                 "user-query",
-            )
-            ProviderId.DEEPSEEK -> listOf(
-                "[class*='user-message']",
-                "[class*='userMessage']",
             )
         }
         val list = selectors.joinToString(",") { "\"$it\"" }
@@ -346,7 +322,6 @@ object WebTargets {
         ProviderId.CHATGPT -> "ChatGPT web wasn't ready. Open Web apps, check the page, then Retry."
         ProviderId.CLAUDE -> "Sign in to Claude in Web apps, then Retry."
         ProviderId.GEMINI -> "Sign in to Gemini in Web apps and accept its prompt, then Retry."
-        ProviderId.DEEPSEEK -> "Sign in to DeepSeek in Web apps, then Retry."
     }
 
     /** True when [url] belongs to the provider's own web app (used to scope prefill to the real page). */

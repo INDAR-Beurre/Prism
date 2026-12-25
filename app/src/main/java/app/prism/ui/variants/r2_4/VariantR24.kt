@@ -483,7 +483,6 @@ private fun GlassScope.CompareR24(data: VariantData, callbacks: VariantCallbacks
                     ProviderId.CHATGPT -> 1
                     ProviderId.CLAUDE -> 2
                     ProviderId.GEMINI -> 3
-                    ProviderId.DEEPSEEK -> 4
                 }
                 val tabLabels = listOf("All") + ProviderId.entries.map { p ->
                     if (isBlind) (labels[p] ?: "?") else p.displayName

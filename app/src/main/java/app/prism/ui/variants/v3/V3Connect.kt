@@ -404,14 +404,10 @@ private fun signInLabel(provider: ProviderId): String = when (provider) {
     ProviderId.GEMINI -> "Sign in with Google"
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
-
-
-    ProviderId.DEEPSEEK -> "Add API key"}
+}
 
 private fun providerAccountName(provider: ProviderId): String = when (provider) {
     ProviderId.GEMINI -> "Google"
     ProviderId.CHATGPT -> "ChatGPT"
     ProviderId.CLAUDE -> "Claude"
-
-
-    ProviderId.DEEPSEEK -> "DeepSeek"}
+}

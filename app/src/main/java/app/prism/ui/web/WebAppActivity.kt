@@ -56,6 +56,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
@@ -387,13 +388,13 @@ private fun WebTabBar(active: ProviderId, onSelect: (ProviderId) -> Unit) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 16.dp)
             .padding(top = 2.dp, bottom = 8.dp)
             .height(44.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(scheme.surfaceContainerHigh),
     ) {
-        val slot = maxWidth / ProviderId.entries.size.toFloat()
+        val slot = maxWidth / 3f
         val density = LocalDensity.current
         Box(
             modifier = Modifier
@@ -425,12 +426,12 @@ private fun WebTabBar(active: ProviderId, onSelect: (ProviderId) -> Unit) {
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        ProviderMark(provider = p, size = 14.dp, color = if (selected) scheme.onPrimary else p.brandColor)
+                        ProviderMark(provider = p, size = 15.dp, color = if (selected) scheme.onPrimary else p.brandColor)
                         Text(
                             text = p.displayName,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                             color = fg,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -464,6 +465,10 @@ private fun WebScreen(initialProvider: ProviderId, initialPrompt: String, activi
     var openLinkDialog by remember { mutableStateOf(false) }
     var linkInput by remember { mutableStateOf("") }
     var container by remember { mutableStateOf<android.widget.FrameLayout?>(null) }
+    var promptText by remember { mutableStateOf(initialPrompt) }
+    var promptVersion by remember { mutableIntStateOf(0) }
+    var editPromptOpen by remember { mutableStateOf(false) }
+    var editDraft by remember { mutableStateOf("") }
 
     // Copy the question once so even if the site blocks scripted input the user can paste it.
     LaunchedEffect(initialPrompt) {
@@ -473,9 +478,28 @@ private fun WebScreen(initialProvider: ProviderId, initialPrompt: String, activi
         }
     }
 
+    // Insert [text] into the provider's web composer (never submits). Polls up to ~18s because
+    // the composer hydrates after page load; falls back to the clipboard suggestion.
+    fun prefillInto(p: ProviderId, view: WebView, text: String) {
+        val state = tabs.getValue(p)
+        if (text.isBlank() || state.prefilled) return
+        fun attempt() {
+            if (state.prefilled || state.prefillAttempts >= 18) {
+                if (!state.prefilled) scope.launch { snackbar.showSnackbar("Question copied — long-press to paste") }
+                return
+            }
+            state.prefillAttempts += 1
+            view.evaluateJavascript(WebTargets.prefillScript(p, text)) { result ->
+                if (result?.trim('"') == "true") state.prefilled = true
+                else view.postDelayed({ attempt() }, 1000L)
+            }
+        }
+        view.postDelayed({ attempt() }, 900L)
+    }
+
     // Create (lazily) and show the active provider's WebView; keep the others alive but hidden
     // so switching tabs is instant and preserves scroll position and in-flight replies.
-    LaunchedEffect(active, container) {
+    LaunchedEffect(active, container, promptVersion) {
         val host = container ?: return@LaunchedEffect
         ProviderId.entries.forEach { p ->
             if (p != active) {
@@ -517,21 +541,8 @@ private fun WebScreen(initialProvider: ProviderId, initialPrompt: String, activi
                 onPageFinished = { view, url ->
                     state.loading = false
                     if (!url.isNullOrBlank() && url.startsWith("http")) state.currentUrl = url
-                    if (initialPrompt.isNotBlank() && !state.prefilled && WebTargets.isProviderHost(active, url)) {
-                        // Composer hydration can take several seconds (cookie banners, JS boot).
-                        // Poll up to ~18s before falling back to the clipboard suggestion.
-                        fun attempt() {
-                            if (state.prefilled || state.prefillAttempts >= 18) {
-                                if (!state.prefilled) scope.launch { snackbar.showSnackbar("Question copied — long-press to paste") }
-                                return
-                            }
-                            state.prefillAttempts += 1
-                            view.evaluateJavascript(WebTargets.prefillScript(active, initialPrompt)) { result ->
-                                if (result?.trim('"') == "true") state.prefilled = true
-                                else view.postDelayed({ attempt() }, 1000L)
-                            }
-                        }
-                        view.postDelayed({ attempt() }, 900L)
+                    if (promptText.isNotBlank() && !state.prefilled && WebTargets.isProviderHost(active, url)) {
+                        prefillInto(active, view, promptText)
                     }
                 },
             )
@@ -539,6 +550,9 @@ private fun WebScreen(initialProvider: ProviderId, initialPrompt: String, activi
             wv = created
         }
         wv.visibility = View.VISIBLE
+        if (promptText.isNotBlank() && !state.prefilled && WebTargets.isProviderHost(active, wv.url)) {
+            prefillInto(active, wv, promptText)
+        }
     }
 
     // Poll every live provider page for its newest user prompt + assistant reply and bridge the
@@ -661,6 +675,12 @@ private fun WebScreen(initialProvider: ProviderId, initialPrompt: String, activi
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                IconButton(
+                    onClick = { editDraft = promptText; editPromptOpen = true },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Edit prompt", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                }
                 IconButton(
                     onClick = {
                         activeTab.error = null
@@ -791,6 +811,39 @@ private fun WebScreen(initialProvider: ProviderId, initialPrompt: String, activi
                 )
             }
         }
+    }
+
+    if (editPromptOpen) {
+        AlertDialog(
+            onDismissRequest = { editPromptOpen = false },
+            title = { Text("Edit prompt") },
+            text = {
+                OutlinedTextField(
+                    value = editDraft,
+                    onValueChange = { editDraft = it },
+                    minLines = 3,
+                    maxLines = 6,
+                    placeholder = { Text("Prompt to insert in the web app") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editDraft.isNotBlank(),
+                    onClick = {
+                        editPromptOpen = false
+                        promptText = editDraft.trim()
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Question", promptText))
+                        // Re-insert the edited prompt into the active tab now, and into the other
+                        // tabs as you switch to them.
+                        tabs.values.forEach { s -> s.prefilled = false; s.prefillAttempts = 0 }
+                        promptVersion += 1
+                    },
+                ) { Text("Insert") }
+            },
+            dismissButton = { TextButton(onClick = { editPromptOpen = false }) { Text("Cancel") } },
+        )
     }
 
     if (openLinkDialog) {

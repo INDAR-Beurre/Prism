@@ -129,7 +129,6 @@ class OAuthManager(private val credentials: CredentialStore) {
                     )
                 }
             }
-            ProviderId.DEEPSEEK -> throw IllegalStateException("DeepSeek has no account sign-in here. Add an API key or use the DeepSeek web app.")
             ProviderId.GEMINI -> {
                 val server = LoopbackCallbackServer(0, "127.0.0.1", "/oauth2callback", expectedState = state)
                 server.startListening(scope)
@@ -241,7 +240,6 @@ class OAuthManager(private val credentials: CredentialStore) {
                 ProviderId.CHATGPT -> exchangeOpenAi(rawCode, flow.verifier, redirectForExchange)
                 ProviderId.CLAUDE -> exchangeClaude(rawCode, rawState ?: flow.state, flow.verifier, redirectForExchange)
                 ProviderId.GEMINI -> exchangeGoogle(rawCode, flow.verifier, redirectForExchange)
-                ProviderId.DEEPSEEK -> throw IllegalStateException("DeepSeek uses an API key, not OAuth.")
             }
             credentials.saveOAuth(flow.provider, token)
             token
@@ -426,7 +424,6 @@ class OAuthManager(private val credentials: CredentialStore) {
                             expiresAtMs = System.currentTimeMillis() + (json.get("expires_in")?.asLong ?: 3600L) * 1000L - 5 * 60 * 1000L,
                         )
                     }
-                    ProviderId.DEEPSEEK -> throw IllegalStateException("DeepSeek uses an API key, not OAuth.")
                     ProviderId.GEMINI -> {
                         val body = FormBody.Builder()
                             .add("grant_type", "refresh_token")

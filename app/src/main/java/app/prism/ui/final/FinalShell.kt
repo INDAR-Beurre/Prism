@@ -265,7 +265,6 @@ private fun GlassScope.CompareAir(data: VariantData, callbacks: VariantCallbacks
         else -> "${usableTargets.size} model${if (usableTargets.size == 1) "" else "s"} ready"
     }
     val composerHint = when (usableTargets.size) {
-        4 -> "Ask all four…"
         3 -> "Ask all three…"
         2 -> "Ask two…"
         1 -> "Ask ${usableTargets[0].displayName}…"
@@ -658,8 +657,8 @@ private fun HeroAir(onStarterClick: (String) -> Unit) {
     }
     Column(modifier = Modifier.fillMaxWidth().padding(top = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier.height(6.dp))
-        Text("Four models.\nOne question.", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, lineHeight = 34.sp), color = scheme.onSurface)
-        Text("ChatGPT, Claude, Gemini, and DeepSeek answer in parallel.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+        Text("Three models.\nOne question.", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, lineHeight = 34.sp), color = scheme.onSurface)
+        Text("ChatGPT, Claude, and Gemini answer in parallel.", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
         starters.forEach { starter ->
             Surface(color = scheme.surfaceContainerLow, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { onStarterClick(starter) }) {
@@ -781,17 +780,11 @@ private fun GlassScope.ConnectAir(data: VariantData, callbacks: VariantCallbacks
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                if (provider == ProviderId.DEEPSEEK) {
-                                    Button(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, shape = RoundedCornerShape(24.dp), modifier = Modifier.height(46.dp).weight(1f)) {
-                                        Text("Add API key", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
-                                    }
-                                } else {
-                                    Button(onClick = { callbacks.onSignInOAuth(provider) }, shape = RoundedCornerShape(24.dp), modifier = Modifier.height(46.dp).weight(1f)) {
-                                        Text("Sign in with ${if (provider == ProviderId.GEMINI) "Google" else provider.displayName}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
-                                    }
-                                    IconButton(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, modifier = Modifier.size(44.dp)) {
-                                        Icon(Icons.Outlined.Key, contentDescription = "API key", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                                    }
+                                Button(onClick = { callbacks.onSignInOAuth(provider) }, shape = RoundedCornerShape(24.dp), modifier = Modifier.height(46.dp).weight(1f)) {
+                                    Text("Sign in with ${if (provider == ProviderId.GEMINI) "Google" else provider.displayName}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                                }
+                                IconButton(onClick = { keyProvider = if (keyProvider == provider) null else provider; apiKey = "" }, modifier = Modifier.size(44.dp)) {
+                                    Icon(Icons.Outlined.Key, contentDescription = "API key", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                                 }
                                 IconButton(onClick = { context.startActivity(WebAppActivity.intent(context, provider)) }, modifier = Modifier.size(44.dp)) {
                                     Icon(Icons.Filled.Language, contentDescription = "Open ${provider.displayName} web", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))

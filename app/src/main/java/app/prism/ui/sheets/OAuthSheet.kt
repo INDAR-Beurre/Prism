@@ -76,7 +76,7 @@ fun OAuthSheet(
             ) {
                 ProviderMark(provider = state.provider, size = 24.dp)
                 Text(
-                    text = "Sign in with " + when (state.provider) { ProviderId.GEMINI -> "Google"; ProviderId.CHATGPT -> "ChatGPT"; ProviderId.CLAUDE -> "Claude"; ProviderId.DEEPSEEK -> "DeepSeek" },
+                    text = "Sign in with " + when (state.provider) { ProviderId.GEMINI -> "Google"; ProviderId.CHATGPT -> "ChatGPT"; ProviderId.CLAUDE -> "Claude" },
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                     modifier = Modifier.weight(1f),
                 )

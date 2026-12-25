@@ -297,10 +297,6 @@ class PrismViewModel(app: Application) : AndroidViewModel(app) {
     /* ----------------------- OAuth ----------------------- */
 
     fun startOAuth(provider: ProviderId, copyCodeOnly: Boolean = false) {
-        if (provider == ProviderId.DEEPSEEK) {
-            emitEvent("DeepSeek uses an API key or the embedded Web app — no account sign-in here.")
-            return
-        }
         cancelOAuth()
         val manual = Channel<String>(Channel.BUFFERED)
         manualChannel = manual

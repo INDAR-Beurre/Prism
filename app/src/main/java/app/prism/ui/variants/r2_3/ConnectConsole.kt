@@ -318,9 +318,7 @@ private fun ProviderConsoleBlock(
                         ProviderId.GEMINI -> "Use your Google account (Gemini plan or Code Assist tier) via secure OAuth, or paste an AI Studio API key."
                         ProviderId.CHATGPT -> "Use your ChatGPT Plus/Pro subscription via OpenAI sign-in, or a platform API key."
                         ProviderId.CLAUDE -> "Use your Claude Pro/Max subscription via Anthropic sign-in, or an Anthropic API key."
-                    
-
-                        ProviderId.DEEPSEEK -> "Paste a DeepSeek API key, or use the embedded DeepSeek web app."},
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
@@ -518,19 +516,16 @@ private fun signInLabel(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
     ProviderId.GEMINI -> "Sign in with Google"
-
-    ProviderId.DEEPSEEK -> "Add API key"}
+}
 
 private fun apiKeyHint(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "sk-…"
     ProviderId.CLAUDE -> "sk-ant-…"
     ProviderId.GEMINI -> "AIza…"
-
-    ProviderId.DEEPSEEK -> "sk-…"}
+}
 
 private fun apiKeyDomain(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "platform.openai.com/api-keys"
     ProviderId.CLAUDE -> "console.anthropic.com/settings/keys"
     ProviderId.GEMINI -> "aistudio.google.com/apikey"
-
-    ProviderId.DEEPSEEK -> "platform.deepseek.com/api_keys"}
+}

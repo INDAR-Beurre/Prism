@@ -302,9 +302,7 @@ internal fun GlassScope.ConnectionRibbon(
                             ProviderId.GEMINI -> "Use your Google account or an API key."
                             ProviderId.CHATGPT -> "Use your ChatGPT account or an API key."
                             ProviderId.CLAUDE -> "Use your Claude account or an API key."
-                        
-
-                            ProviderId.DEEPSEEK -> "Paste a DeepSeek API key, or use the embedded DeepSeek web app."},
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                     )
@@ -324,9 +322,7 @@ internal fun GlassScope.ConnectionRibbon(
                                 ProviderId.GEMINI -> "Sign in with Google"
                                 ProviderId.CHATGPT -> "Sign in with ChatGPT"
                                 ProviderId.CLAUDE -> "Sign in with Claude"
-                            
-
-                                ProviderId.DEEPSEEK -> "Add API key"},
+                            },
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }

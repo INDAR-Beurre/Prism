@@ -152,7 +152,6 @@ internal fun GlassScope.CompareR25(data: VariantData, callbacks: VariantCallback
         ProviderId.CHATGPT -> 1
         ProviderId.CLAUDE -> 2
         ProviderId.GEMINI -> 3
-        ProviderId.DEEPSEEK -> 4
     }
 
     val usableTargets = ProviderId.entries.filter { p ->

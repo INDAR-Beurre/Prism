@@ -777,8 +777,7 @@ private fun signInLabel(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
     ProviderId.GEMINI -> "Sign in with Google"
-
-    ProviderId.DEEPSEEK -> "Add API key"}
+}
 
 @Composable
 private fun ProviderRow(

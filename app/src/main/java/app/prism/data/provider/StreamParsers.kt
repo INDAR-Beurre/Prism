@@ -100,31 +100,6 @@ object StreamParsers {
         return null
     }
 
-    /** Emits text deltas from DeepSeek's OpenAI-compatible chat-completions SSE stream. */
-    fun feedDeepSeek(obj: JsonObject, emit: (String) -> Unit, acc: StreamAccumulator): String? {
-        obj.get("error")?.let { err ->
-            if (err.isJsonObject) {
-                val msg = err.asJsonObject.get("message")?.asString
-                if (!msg.isNullOrBlank()) return msg
-            } else if (err.isJsonPrimitive) {
-                return err.asString
-            }
-        }
-        val choices = obj.getAsJsonArray("choices")
-        if (choices != null && choices.size() > 0) {
-            val choice = choices[0].asJsonObject
-            val delta = choice.getAsJsonObject("delta")
-            val piece = delta?.get("content")?.asString
-            if (!piece.isNullOrEmpty()) emit(piece)
-        }
-        val usage = obj.getAsJsonObject("usage")
-        if (usage != null) {
-            acc.outputTokens = usage.get("completion_tokens")?.asInt ?: acc.outputTokens
-            acc.inputTokens = usage.get("prompt_tokens")?.asInt ?: acc.inputTokens
-        }
-        return null
-    }
-
     fun fromJsonOrNull(data: String): JsonObject? {
         val d = data.trim()
         if (d.isEmpty() || d == "[DONE]") return null

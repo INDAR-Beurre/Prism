@@ -257,7 +257,6 @@ private fun GlassScope.CompareStudio(data: VariantData, callbacks: VariantCallba
                 ProviderId.CHATGPT -> 1
                 ProviderId.CLAUDE -> 2
                 ProviderId.GEMINI -> 3
-                ProviderId.DEEPSEEK -> 4
             }
             GlassButtonGroup(
                 checked = List(4) { it == selectedTab },
@@ -266,8 +265,7 @@ private fun GlassScope.CompareStudio(data: VariantData, callbacks: VariantCallba
                         0 -> null
                         1 -> ProviderId.CHATGPT
                         2 -> ProviderId.CLAUDE
-                        3 -> ProviderId.GEMINI
-                        else -> ProviderId.DEEPSEEK
+                        else -> ProviderId.GEMINI
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -1276,5 +1274,4 @@ private fun signInLabel(provider: ProviderId): String = when (provider) {
     ProviderId.CHATGPT -> "Sign in with ChatGPT"
     ProviderId.CLAUDE -> "Sign in with Claude"
     ProviderId.GEMINI -> "Sign in with Google"
-
-    ProviderId.DEEPSEEK -> "Add API key"}
+}

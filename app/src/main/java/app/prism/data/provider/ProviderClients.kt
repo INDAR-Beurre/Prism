@@ -146,15 +146,6 @@ class NetworkProviderClients(
                 }
             }
 
-            ProviderId.DEEPSEEK -> {
-                val messages = Transcript.normalizeAlternating(req.messages, "assistant")
-                body = ProviderPayloads.buildDeepSeekBody(req.modelId, req.systemPrompt, messages, req.images)
-                val key = credentials.loadApiKey(provider)?.takeIf { it.isNotBlank() }
-                    ?: throw IllegalStateException("DeepSeek API key not set. Add it in Connections.")
-                url = "https://api.deepseek.com/chat/completions"
-                headers["Authorization"] = "Bearer $key"
-            }
-
             ProviderId.GEMINI -> {
                 val messages = Transcript.normalizeAlternating(req.messages, "model")
                 val modelClean = req.modelId.removePrefix("models/")
@@ -226,10 +217,6 @@ class NetworkProviderClients(
                             onDelta(piece)
                         }, acc)
                         ProviderId.GEMINI -> StreamParsers.feedGemini(obj, { piece ->
-                            acc.append(piece)
-                            onDelta(piece)
-                        }, acc)
-                        ProviderId.DEEPSEEK -> StreamParsers.feedDeepSeek(obj, { piece ->
                             acc.append(piece)
                             onDelta(piece)
                         }, acc)

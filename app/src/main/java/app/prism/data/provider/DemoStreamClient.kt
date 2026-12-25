@@ -47,7 +47,6 @@ class DemoStreamClient {
                 ProviderId.CHATGPT -> gptSample(request)
                 ProviderId.CLAUDE -> claudeSample(request)
                 ProviderId.GEMINI -> geminiSample(request)
-                ProviderId.DEEPSEEK -> deepseekSample(request)
             }
         }
         val chunks = full.split("(?<=\\s)|(?=[,.;:)\\n])".toRegex()).filter { it.isNotEmpty() }
@@ -56,7 +55,6 @@ class DemoStreamClient {
             ProviderId.GEMINI -> 380L
             ProviderId.CHATGPT -> 650L
             ProviderId.CLAUDE -> 820L
-            ProviderId.DEEPSEEK -> 700L
         }
         delay(startDelay)
         for ((i, chunk) in chunks.withIndex()) {
@@ -112,17 +110,4 @@ If you share constraints like team familiarity, deadline, or expected load, I ca
 | Full framework | Batteries included | Steeper ramp-up |
 
 For your question ("${topicFrom(req)}"), I'd test with real inputs from your daily workflow before committing to tooling."""
-
-    private fun deepseekSample(req: StreamRequest) = """Let's break **${topicFrom(req)}** down step by step.
-
-**Core idea**
-Start from the constraint that matters most — reliability or speed — and let that pick the default. Everything else is tuning.
-
-**Practical plan**
-1. Build the smallest end-to-end version and measure it.
-2. Add the safety checks (error handling, limits) before optimizing.
-3. Keep the interface stable so you can swap the internals later.
-
-**Trade-off to watch**
-The fancy option usually costs more upfront in complexity than it saves on the first iteration. Choose the boring path until the bottleneck is real."""
 }

@@ -77,25 +77,6 @@ fun ProviderMark(
                 path.close()
                 drawPath(path, color = color)
             }
-            ProviderId.DEEPSEEK -> {
-                // Stylized whale: rounded body plus forked tail, readable at 15–22dp.
-                val body = Path().apply {
-                    moveTo(c.x - r * 0.92f, c.y + r * 0.06f)
-                    cubicTo(c.x - r * 0.86f, c.y - r * 0.58f, c.x - r * 0.12f, c.y - r * 0.78f, c.x + r * 0.42f, c.y - r * 0.30f)
-                    cubicTo(c.x + r * 0.64f, c.y - r * 0.10f, c.x + r * 0.60f, c.y + r * 0.46f, c.x + r * 0.18f, c.y + r * 0.66f)
-                    cubicTo(c.x - r * 0.30f, c.y + r * 0.86f, c.x - r * 0.80f, c.y + r * 0.62f, c.x - r * 0.92f, c.y + r * 0.06f)
-                    close()
-                }
-                drawPath(body, color = color)
-                val tail = Path().apply {
-                    moveTo(c.x + r * 0.40f, c.y + r * 0.02f)
-                    lineTo(c.x + r * 0.96f, c.y - r * 0.48f)
-                    lineTo(c.x + r * 0.80f, c.y + r * 0.04f)
-                    lineTo(c.x + r * 0.96f, c.y + r * 0.52f)
-                    close()
-                }
-                drawPath(tail, color = color)
-            }
         }
     }
 }

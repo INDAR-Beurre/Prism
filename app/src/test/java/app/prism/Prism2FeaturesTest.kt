@@ -8,8 +8,6 @@ import app.prism.core.model.LaneUi
 import app.prism.core.model.ProviderId
 import app.prism.data.provider.ChatMessage
 import app.prism.data.provider.ProviderPayloads
-import app.prism.data.provider.StreamAccumulator
-import app.prism.data.provider.StreamParsers
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import org.junit.Assert.*
@@ -19,10 +17,9 @@ class Prism2FeaturesTest {
     private fun lane(p: ProviderId, text: String) = LaneUi(provider = p, status = LaneStatus.DONE, text = text, elapsedMs = 5000)
 
     @Test
-    fun `blind labels shuffle deterministically and cover every provider`() {
+    fun `blind labels shuffle deterministically and cover A B C`() {
         val m = BlindLabeler.assign(42L)
-        assertEquals(ProviderId.entries.size, m.size)
-        assertEquals(setOf("A", "B", "C", "D"), m.values.toSet())
+        assertEquals(setOf("A", "B", "C"), m.values.toSet())
         assertEquals(m, BlindLabeler.assign(42L))
         assertEquals("Model ${m[ProviderId.CLAUDE]}", BlindLabeler.displayName(ProviderId.CLAUDE, true, m))
         assertEquals("Claude", BlindLabeler.displayName(ProviderId.CLAUDE, false, m))
@@ -152,25 +149,4 @@ class Prism2FeaturesTest {
         assertTrue(out.text.length < 420)
     }
 
-    @Test
-    fun `deepseek payload is openai chat compatible and parser streams deltas`() {
-        val body = ProviderPayloads.buildDeepSeekBody(
-            "deepseek-chat",
-            "Be brief.",
-            listOf(ChatMessage("user", "Hello")),
-            emptyList(),
-        )
-        assertTrue(body.contains("\"model\":\"deepseek-chat\""))
-        assertTrue(body.contains("\"stream\":true"))
-        assertTrue(body.contains("\"role\":\"system\""))
-        val acc = StreamAccumulator()
-        val out = StringBuilder()
-        val obj1 = com.google.gson.JsonParser.parseString("{\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}").asJsonObject
-        val obj2 = com.google.gson.JsonParser.parseString("{\"choices\":[{\"delta\":{\"content\":\" there\"}}],\"usage\":{\"completion_tokens\":2,\"prompt_tokens\":5}}").asJsonObject
-        assertNull(StreamParsers.feedDeepSeek(obj1, { out.append(it); acc.append(it) }, acc))
-        assertNull(StreamParsers.feedDeepSeek(obj2, { out.append(it); acc.append(it) }, acc))
-        assertEquals("Hi there", out.toString())
-        assertEquals(2, acc.outputTokens)
-        assertEquals(5, acc.inputTokens)
-    }
 }
